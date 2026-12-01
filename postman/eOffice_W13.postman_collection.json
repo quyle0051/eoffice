@@ -1,0 +1,690 @@
+{
+  "info": {
+    "name": "eOffice W13 - Nhom 3",
+    "description": "API tests mapped to Nhom3_TestCases (2).xlsx; run only on local test data. H21 requires a non-sensitive attachment assigned to the handler, with unrelated staff excluded. Expected values from workbook, not adjusted to actual implementation.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "clerkEmail",
+      "value": "vanthu@eoffice.com",
+      "type": "string"
+    },
+    {
+      "key": "clerkPassword",
+      "value": "123456",
+      "type": "string"
+    },
+    {
+      "key": "keyword",
+      "value": "quyết định",
+      "type": "string"
+    },
+    {
+      "key": "ownerEmail",
+      "value": "truongphongban@eoffice.com",
+      "type": "string"
+    },
+    {
+      "key": "ownerPassword",
+      "value": "123456",
+      "type": "string"
+    },
+    {
+      "key": "outsiderEmail",
+      "value": "nv1.cntt@eoffice.vn",
+      "type": "string"
+    },
+    {
+      "key": "outsiderPassword",
+      "value": "123456",
+      "type": "string"
+    },
+    {
+      "key": "documentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "sessionCookie",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "TC-Q07 API | A | No session",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/incoming-documents",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "incoming-documents"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.unset('sessionCookie');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.expect(pm.response.code === 401).to.eql(true); });",
+              "pm.test(\"No document list\", function () { pm.expect(!pm.response.text().includes(\"\\\"content\\\"\")).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "TC-Q02 | A | Wrong password",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"{{clerkEmail}}\", \"password\": \"sai123\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.expect(pm.response.code === 401).to.eql(true); });",
+              "pm.test(\"Error message\", function () { pm.expect(pm.response.json().message === \"Sai email hoặc mật khẩu\").to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "TC-Q01 | A | Clerk login",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"{{clerkEmail}}\", \"password\": \"{{clerkPassword}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.unset('sessionCookie');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.expect(pm.response.code === 200).to.eql(true); });",
+              "pm.test(\"Correct identity\", function () { pm.expect(pm.response.json().email === pm.variables.get(\"clerkEmail\")).to.eql(true); });",
+              "pm.test(\"Roles array\", function () { pm.expect(Array.isArray(pm.response.json().roles)).to.eql(true); });",
+              "pm.test(\"Expected role\", function () { pm.expect(pm.response.json().roles.includes(\"ROLE_CLERK\")).to.eql(true); });",
+              "const cookies = pm.response.headers.all().filter(h => h.key.toLowerCase() === 'set-cookie').map(h => h.value).join('; ');",
+              "const m = cookies.match(/(?:^|[;,]\\s*)JSESSIONID=([^;,]+)/i);",
+              "pm.test('New session cookie issued', () => pm.expect(!!m).to.eql(true));",
+              "let ok = false;",
+              "try { ok = pm.response.code === 200 && pm.response.json().email === pm.variables.get(\"clerkEmail\") && !!m; } catch(e) {}",
+              "if (ok) pm.collectionVariables.set('sessionCookie',m[1]);",
+              "else { pm.collectionVariables.unset('sessionCookie'); pm.execution.setNextRequest(null); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "TC-L21 | C | Search incoming documents",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Cookie",
+            "value": "JSESSIONID={{sessionCookie}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/incoming-documents?keyword={{keyword}}&page=0&size=10",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "incoming-documents"
+          ],
+          "query": [
+            {
+              "key": "keyword",
+              "value": "{{keyword}}"
+            },
+            {
+              "key": "page",
+              "value": "0"
+            },
+            {
+              "key": "size",
+              "value": "10"
+            }
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "pm.test('Page response', () => { pm.expect(b.content).to.be.an('array'); pm.expect(b.totalElements).to.be.a('number'); pm.expect(b.totalElements).to.be.at.least(b.content.length); });",
+              "const k = pm.variables.get('keyword').toLowerCase();",
+              "pm.test('Fixture: at least one matching document', () => pm.expect(b.content.length).to.be.above(0));",
+              "pm.test('Each result matches subject or document code', () => pm.expect(b.content.every(d => [d.subject,d.codeNumber,d.codeNotation].some(v => String(v || '').toLowerCase().includes(k)))).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Setup H21 | B | Authorized handler login",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"{{ownerEmail}}\", \"password\": \"{{ownerPassword}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.unset('sessionCookie');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.expect(pm.response.code === 200).to.eql(true); });",
+              "pm.test(\"Correct identity\", function () { pm.expect(pm.response.json().email === pm.variables.get(\"ownerEmail\")).to.eql(true); });",
+              "pm.test(\"Roles array\", function () { pm.expect(Array.isArray(pm.response.json().roles)).to.eql(true); });",
+              "pm.test(\"Expected role\", function () { pm.expect(pm.response.json().roles.includes(\"ROLE_HEAD\")).to.eql(true); });",
+              "const cookies = pm.response.headers.all().filter(h => h.key.toLowerCase() === 'set-cookie').map(h => h.value).join('; ');",
+              "const m = cookies.match(/(?:^|[;,]\\s*)JSESSIONID=([^;,]+)/i);",
+              "pm.test('New session cookie issued', () => pm.expect(!!m).to.eql(true));",
+              "let ok = false;",
+              "try { ok = pm.response.code === 200 && pm.response.json().email === pm.variables.get(\"ownerEmail\") && !!m; } catch(e) {}",
+              "if (ok) pm.collectionVariables.set('sessionCookie',m[1]);",
+              "else { pm.collectionVariables.unset('sessionCookie'); pm.execution.setNextRequest(null); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Setup H21 | B | Verify document and handler",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Cookie",
+            "value": "JSESSIONID={{sessionCookie}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/incoming-documents/{{documentId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "incoming-documents",
+            "{{documentId}}"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^\\d+$/.test(pm.variables.get('documentId') || '')) { throw new Error('Set documentId to an existing local test document assigned to ownerEmail with an attachment.'); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let valid = false;",
+              "try { const d = pm.response.json(); valid = pm.response.code === 200 && String(d.id) === pm.variables.get('documentId') && d.currentHandlerEmail === pm.variables.get('ownerEmail') && !!d.attachmentName && pm.variables.get('ownerEmail') !== pm.variables.get('outsiderEmail'); } catch(e) {}",
+              "pm.test('Fixture: existing document, assigned handler, attachment', () => pm.expect(valid).to.eql(true));",
+              "if (!valid) pm.execution.setNextRequest(null);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Setup H21 | B | Authorized download",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Cookie",
+            "value": "JSESSIONID={{sessionCookie}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/incoming-documents/{{documentId}}/attachment",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "incoming-documents",
+            "{{documentId}}",
+            "attachment"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const valid = pm.response.code === 200 && !!pm.response.headers.get('Content-Disposition');",
+              "pm.test('Authorized handler can download test attachment', () => pm.expect(valid).to.eql(true));",
+              "if (!valid) pm.execution.setNextRequest(null);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Setup H21 | B | Unrelated staff login",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"{{outsiderEmail}}\", \"password\": \"{{outsiderPassword}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.unset('sessionCookie');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.expect(pm.response.code === 200).to.eql(true); });",
+              "pm.test(\"Correct identity\", function () { pm.expect(pm.response.json().email === pm.variables.get(\"outsiderEmail\")).to.eql(true); });",
+              "pm.test(\"Roles array\", function () { pm.expect(Array.isArray(pm.response.json().roles)).to.eql(true); });",
+              "pm.test(\"Expected role\", function () { pm.expect(pm.response.json().roles.includes(\"ROLE_STAFF\")).to.eql(true); });",
+              "const cookies = pm.response.headers.all().filter(h => h.key.toLowerCase() === 'set-cookie').map(h => h.value).join('; ');",
+              "const m = cookies.match(/(?:^|[;,]\\s*)JSESSIONID=([^;,]+)/i);",
+              "pm.test('New session cookie issued', () => pm.expect(!!m).to.eql(true));",
+              "let ok = false;",
+              "try { ok = pm.response.code === 200 && pm.response.json().email === pm.variables.get(\"outsiderEmail\") && !!m; } catch(e) {}",
+              "if (ok) pm.collectionVariables.set('sessionCookie',m[1]);",
+              "else { pm.collectionVariables.unset('sessionCookie'); pm.execution.setNextRequest(null); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "TC-H21 | B | Unauthorized attachment access",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Cookie",
+            "value": "JSESSIONID={{sessionCookie}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/incoming-documents/{{documentId}}/attachment",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "incoming-documents",
+            "{{documentId}}",
+            "attachment"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", function () { pm.expect(pm.response.code === 403).to.eql(true); });",
+              "pm.test(\"No attachment header\", function () { pm.expect(!pm.response.headers.has(\"Content-Disposition\")).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "TC-Q06 | A | Logout",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Cookie",
+            "value": "JSESSIONID={{sessionCookie}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/logout",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "logout"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.expect(pm.response.code === 200).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "TC-Q06 | A | Session invalidated",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Cookie",
+            "value": "JSESSIONID={{sessionCookie}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "me"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401 after logout\", function () { pm.expect(pm.response.code === 401).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
