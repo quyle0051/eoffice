@@ -3,6 +3,7 @@ package com.example.eoffice.config;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
@@ -24,6 +25,16 @@ import java.util.List;
 @EnableWebSecurity
 public class SecurityConfig {
 
+    private static final String ADMIN = "ADMIN";
+    private static final String CLERK = "CLERK";
+
+    /** Danh mục dùng chung: ai đăng nhập cũng được xem. */
+    private static final String[] CATALOG_PATHS = {
+            "/api/document-books/**",
+            "/api/document-types/**",
+            "/api/organs/**"
+    };
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -42,6 +53,44 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/login", "/error").permitAll()
                         //.requestMatchers("/api/users/**").hasRole("ADMIN") //dung cho phan quyen
+                        // Quản trị hệ thống: chỉ ADMIN
+                        .requestMatchers("/api/admin/**", "/api/users/**", "/api/roles/**").hasRole(ADMIN)
+                        // Phòng ban: ai đăng nhập cũng được xem (GET), chỉ ADMIN được thêm / sửa / xóa
+                        .requestMatchers(HttpMethod.POST, "/api/departments/**").hasRole(ADMIN)
+                        .requestMatchers(HttpMethod.PUT, "/api/departments/**").hasRole(ADMIN)
+                        .requestMatchers(HttpMethod.DELETE, "/api/departments/**").hasRole(ADMIN)
+
+                        // Danh mục: ADMIN + CLERK
+                        .requestMatchers(HttpMethod.POST, CATALOG_PATHS).hasAnyRole(ADMIN, CLERK)
+                        .requestMatchers(HttpMethod.PUT, CATALOG_PATHS).hasAnyRole(ADMIN, CLERK)
+                        .requestMatchers(HttpMethod.DELETE, CATALOG_PATHS).hasAnyRole(ADMIN, CLERK)
+
+                        // Văn bản đến: các bước của Văn thư
+                        // (cho ý kiến / bút phê đã được kiểm tra theo "người đang xử lý" trong service)
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/incoming-documents",
+                                "/api/incoming-documents/*/attachment",
+                                "/api/incoming-documents/*/submit-chief",
+                                "/api/incoming-documents/*/dispatch",
+                                "/api/incoming-documents/*/dispatch-task").hasAnyRole(ADMIN, CLERK)
+                        .requestMatchers(HttpMethod.PUT, "/api/incoming-documents/*").hasAnyRole(ADMIN, CLERK)
+                        .requestMatchers(HttpMethod.DELETE, "/api/incoming-documents/*").hasAnyRole(ADMIN, CLERK)
+
+                        // Văn bản nội bộ: đăng ký, sửa, xóa, ban hành, lưu trữ
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/internal-documents",
+                                "/api/internal-documents/*/attachment",
+                                "/api/internal-documents/*/issue",
+                                "/api/internal-documents/*/archive").hasAnyRole(ADMIN, CLERK)
+                        .requestMatchers(HttpMethod.PUT, "/api/internal-documents/*").hasAnyRole(ADMIN, CLERK)
+                        .requestMatchers(HttpMethod.DELETE, "/api/internal-documents/*").hasAnyRole(ADMIN, CLERK)
+
+                        // Văn bản đi: phát hành, lưu trữ, xóa (soạn thảo vẫn mở cho người đã đăng nhập)
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/outgoing-documents/*/issue",
+                                "/api/outgoing-documents/*/archive").hasAnyRole(ADMIN, CLERK)
+                        .requestMatchers(HttpMethod.PUT, "/api/outgoing-documents/*/recipients/*").hasAnyRole(ADMIN, CLERK)
+                        .requestMatchers(HttpMethod.DELETE, "/api/outgoing-documents/*").hasAnyRole(ADMIN, CLERK)
                         .anyRequest().authenticated())
                 // chưa đăng nhập thì trả 401
                 .exceptionHandling(ex -> ex

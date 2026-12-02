@@ -55,4 +55,6 @@ public interface OutgoingDocumentRepository extends JpaRepository<OutgoingDocume
                                   @Param("fromDate") LocalDate fromDate,
                                   @Param("toDate") LocalDate toDate,
                                   Pageable pageable);
+
+    boolean existsByDocumentTypeIdAndDeletedFalse(Long documentTypeId);
 }

@@ -1,6 +1,8 @@
 package com.example.eoffice.utils;
 
 
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -42,4 +44,9 @@ public class GlobalExceptionHandler {
                 "Tham số '" + ex.getName() + "' không đúng định dạng"));
     }
 
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, String>> handleDataIntegrity(DataIntegrityViolationException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message",
+                "Dữ liệu bị trùng hoặc đang được sử dụng ở nơi khác"));
+    }
 }

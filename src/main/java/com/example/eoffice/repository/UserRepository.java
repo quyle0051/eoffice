@@ -23,4 +23,16 @@ public interface UserRepository extends JpaRepository<User,Long> {
 
     @EntityGraph(attributePaths = {"department", "roles"})
     List<User> findAllByStatusOrderByFullNameAsc(UserStatus status);
+
+    boolean existsByEmailIgnoreCase(String email);
+
+    boolean existsByEmailIgnoreCaseAndIdNot(String email, Long id);
+
+    boolean existsByDepartmentId(Long departmentId);
+
+    @EntityGraph(attributePaths = {"department", "roles"})
+    List<User> findAllByOrderByFullNameAsc();
+
+    @Query("select count(distinct u) from User u join u.roles r where r.name = :roleName and u.status = :status")
+    long countByRoleNameAndStatus(@Param("roleName") String roleName, @Param("status") UserStatus status);
 }

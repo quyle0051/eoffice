@@ -63,4 +63,6 @@ public interface IncomingDocumentRepository extends JpaRepository<IncomingDocume
     Long findMaxArrivalNumber(@Param("bookId") Long bookId,
                               @Param("fromDate") LocalDate fromDate,
                               @Param("toDate") LocalDate toDate);
+
+    boolean existsByDocumentTypeIdAndDeletedFalse(Long documentTypeId);
 }

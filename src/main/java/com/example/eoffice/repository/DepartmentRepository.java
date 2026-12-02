@@ -9,4 +9,6 @@ import java.util.List;
 public interface DepartmentRepository extends JpaRepository<Department, Long> {
     @EntityGraph(attributePaths = {"head", "deputies", "clerks"})
     List<Department> findAllByOrderByIdAsc();
+
+    boolean existsByParentId(Long parentId);
 }
