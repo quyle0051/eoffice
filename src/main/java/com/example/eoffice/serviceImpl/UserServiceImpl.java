@@ -64,7 +64,7 @@ public class UserServiceImpl implements UserService {
         user.setEmail(email);
         user.setPhone(blankToNull(req.getPhone()));
         user.setPassword(passwordEncoder.encode(req.getPassword()));   // chỉ lưu mã BCrypt
-        user.setDepartment(findDepartment(req.getDepartmentId()));
+        updateDepartments(user, req);
         user.setStatus(req.getStatus() != null ? req.getStatus() : UserStatus.ACTIVE);
         user.setRoles(resolveRoles(req.getRoles()));
         return toResponse(userRepository.save(user));
@@ -88,16 +88,18 @@ public class UserServiceImpl implements UserService {
             user.setEmail(email);
         }
 
-        Set<Role> newRoles = resolveRoles(req.getRoles());
+        Set<Role> newRoles = req.getRoles() == null ? user.getRoles() : resolveRoles(req.getRoles());
         UserStatus newStatus = req.getStatus() != null ? req.getStatus() : user.getStatus();
         guardAdminChange(user, isSelf, newRoles, newStatus);
 
         user.setFullName(req.getFullName().trim());
         user.setPhone(blankToNull(req.getPhone()));
-        user.setDepartment(findDepartment(req.getDepartmentId()));
+        updateDepartments(user, req);
         user.setStatus(newStatus);
-        user.getRoles().clear();
-        user.getRoles().addAll(newRoles);
+        if (req.getRoles() != null) {
+            user.getRoles().clear();
+            user.getRoles().addAll(newRoles);
+        }
         return toResponse(userRepository.save(user));
     }
 
@@ -166,12 +168,26 @@ public class UserServiceImpl implements UserService {
             if (name.startsWith("ROLE_")) {
                 name = name.substring(5);
             }
+            if (User.isDepartmentRole(name)) {
+                throw badRequest("Trưởng phòng và phó phòng được bổ nhiệm tại trang Phòng ban");
+            }
             final String roleName = name;
             Role role = roleRepository.findByName(roleName)
                     .orElseThrow(() -> badRequest("Vai trò không tồn tại: " + roleName));
             result.add(role);
         }
         return result;
+    }
+
+    private void updateDepartments(User user, UserRequest req) {
+        user.setDepartment(findDepartment(req.getDepartmentId()));
+        if (req.getAdditionalDepartmentIds() == null) return;
+        Set<Long> ids = new HashSet<>(req.getAdditionalDepartmentIds());
+        ids.remove(req.getDepartmentId());
+        List<Department> departments = departmentRepository.findAllById(ids);
+        if (departments.size() != ids.size()) throw badRequest("Có đơn vị kiêm nhiệm không tồn tại");
+        user.getAdditionalDepartments().clear();
+        user.getAdditionalDepartments().addAll(departments);
     }
 
     private Department findDepartment(Long departmentId) {
@@ -189,7 +205,14 @@ public class UserServiceImpl implements UserService {
 
     private UserResponse toResponse(User u) {
         Department d = u.getDepartment();
-        List<String> roleNames = u.getRoles().stream().map(Role::getName).sorted().toList();
+        List<String> roleNames = u.systemRoles().sorted().toList();
+        var assignments = u.assignedDepartments().stream()
+                .sorted(java.util.Comparator.comparing(Department::getName).thenComparing(Department::getId))
+                .map(unit -> {
+                    List<String> positions = u.positionsAt(unit);
+                    return new UserResponse.Assignment(unit.getId(), unit.getName(),
+                            d != null && d.getId().equals(unit.getId()), u.getAdditionalDepartments().contains(unit), positions);
+                }).toList();
         return new UserResponse(
                 u.getId(),
                 u.getFullName(),
@@ -197,7 +220,7 @@ public class UserServiceImpl implements UserService {
                 u.getPhone(),
                 d != null ? d.getId() : null,
                 d != null ? d.getName() : null,
-                u.getStatus().name(),
+                assignments, u.getStatus().name(),
                 roleNames);
     }
 

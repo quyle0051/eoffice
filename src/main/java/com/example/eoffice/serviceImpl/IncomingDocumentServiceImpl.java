@@ -156,6 +156,7 @@ public class IncomingDocumentServiceImpl implements IncomingDocumentService {
         doc.setArrivalNumber(nextArrivalNumber(book.getId(), doc.getArrivalDate()));
 
         IncomingDocument saved = repository.save(doc);
+        publisher.publishEvent(new DocumentJournal.Entry("incoming", saved.getId(), "REGISTERED", null, null, null));
         publisher.publishEvent(new IncomingDocumentChangedEvent(saved.getId()));
         return toResponse(saved);
     }

@@ -61,6 +61,7 @@ public class AuthController {
     private Map<String, Object> userInfo(Authentication auth) {
         return Map.of(
                 "email", auth.getName(),
-                "roles", auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).toList());
+                "roles", auth.getAuthorities().stream().map(GrantedAuthority::getAuthority)
+                        .filter(role -> role.startsWith("ROLE_")).toList());
     }
 }

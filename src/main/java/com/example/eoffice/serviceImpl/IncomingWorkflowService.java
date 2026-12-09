@@ -49,24 +49,21 @@ public class IncomingWorkflowService {
                 .stream().map(this::toUserOption).toList();
 
         // Danh sách cho popup Người chủ trì & Người giám sát (Giám đốc, Phó GĐ, Chánh VP, Trưởng phòng, Phó phòng)
-        List<String> leaderRoles = List.of("DIRECTOR", "DEPUTY_DIRECTOR", "OFFICE_CHIEF", "HEAD", "DEPUTY");
-        List<DispatchOptionsResponse.UserOption> leaders = userRepository
-                .findByRoleNamesAndStatus(leaderRoles, UserStatus.ACTIVE)
-                .stream().map(this::toUserOption).toList();
-
-        List<DispatchOptionsResponse.UserOption> allUsers = userRepository
-                .findAllByStatusOrderByFullNameAsc(UserStatus.ACTIVE)
-                .stream().map(this::toUserOption).toList();
+        var activeUsers = userRepository.findAllByStatusOrderByFullNameAsc(UserStatus.ACTIVE);
+        Set<String> leaderRoles = Set.of("DIRECTOR", "DEPUTY_DIRECTOR", "OFFICE_CHIEF", "HEAD", "DEPUTY");
+        var leaders = activeUsers.stream().filter(u -> u.effectiveRoles().anyMatch(leaderRoles::contains))
+                .map(this::toUserOption).toList();
+        var allUsers = activeUsers.stream().map(this::toUserOption).toList();
 
         List<DispatchOptionsResponse.DepartmentOption> depts = departmentRepository
                 .findAllByOrderByIdAsc()
                 .stream().map(d -> {
                     List<DispatchOptionsResponse.UserOption> deputyList = (d.getDeputies() == null)
                             ? List.of()
-                            : d.getDeputies().stream().map(this::toUserOption).toList();
+                            : d.getDeputies().stream().filter(u -> u.getStatus() == UserStatus.ACTIVE).map(this::toUserOption).toList();
                     List<DispatchOptionsResponse.UserOption> clerkList = (d.getClerks() == null)
                             ? List.of()
-                            : d.getClerks().stream().map(this::toUserOption).toList();
+                            : d.getClerks().stream().filter(u -> u.getStatus() == UserStatus.ACTIVE).map(this::toUserOption).toList();
 
                     Long firstDeputyId = deputyList.isEmpty() ? null : deputyList.get(0).getId();
                     String allDeputyNames = deputyList.isEmpty() ? null :
@@ -76,9 +73,9 @@ public class IncomingWorkflowService {
                     return new DispatchOptionsResponse.DepartmentOption(
                             d.getId(),
                             d.getName(),
-                            d.getHead() != null ? d.getHead().getId() : null,
-                            d.getHead() != null ? d.getHead().getFullName() : null,
-                            d.getHead() != null ? d.getHead().getEmail() : null,
+                            d.getHead() != null && d.getHead().getStatus() == UserStatus.ACTIVE ? d.getHead().getId() : null,
+                            d.getHead() != null && d.getHead().getStatus() == UserStatus.ACTIVE ? d.getHead().getFullName() : null,
+                            d.getHead() != null && d.getHead().getStatus() == UserStatus.ACTIVE ? d.getHead().getEmail() : null,
                             firstDeputyId,
                             allDeputyNames,
                             firstDeputyEmail,
@@ -92,7 +89,7 @@ public class IncomingWorkflowService {
                 .stream().map(g -> {
                     List<DispatchOptionsResponse.UserOption> memberOpts = (g.getMembers() == null)
                             ? List.of()
-                            : g.getMembers().stream().map(this::toUserOption).toList();
+                            : g.getMembers().stream().filter(u -> u.getStatus() == UserStatus.ACTIVE).map(this::toUserOption).toList();
                     return new DispatchOptionsResponse.TaskGroupOption(
                             g.getId(),
                             g.getName(),
@@ -206,6 +203,9 @@ public class IncomingWorkflowService {
             task.setDispatchSummary(null);
         }
         taskRepository.save(task);
+        logTransfer(docId, mainAssignee, "Chủ trì");
+        supervisors.forEach(u -> logTransfer(docId, u, "Giám sát"));
+        supporters.forEach(u -> logTransfer(docId, u, "Hỗ trợ"));
 
         // Cấp quyền xem văn bản đến cho tất cả Chủ trì, Giám sát và Hỗ trợ
         doc.getParticipants().add(mainAssignee);
@@ -258,17 +258,22 @@ public class IncomingWorkflowService {
     }
 
     private DispatchOptionsResponse.UserOption toUserOption(User u) {
-        String deptName = (u.getDepartment() != null) ? u.getDepartment().getName() : "Ban Giám đốc / Chung";
-        String rolesStr = (u.getRoles() == null) ? "" : u.getRoles().stream()
-                .map(r -> switch (r.getName()) {
+        String deptName = u.assignedDepartments().stream()
+                .map(d -> {
+                    List<String> positions = u.positionsAt(d);
+                    return positions.isEmpty() ? d.getName() : d.getName() + " (" + String.join(", ", positions) + ")";
+                }).sorted().collect(java.util.stream.Collectors.joining(", "));
+        if (deptName.isEmpty()) deptName = "Chung";
+        String rolesStr = u.effectiveRoles()
+                .map(r -> switch (r) {
                     case "DIRECTOR" -> "Giám đốc";
                     case "DEPUTY_DIRECTOR" -> "Phó Giám đốc";
                     case "OFFICE_CHIEF" -> "Chánh VP";
                     case "HEAD" -> "Trưởng phòng";
                     case "DEPUTY" -> "Phó phòng";
-                    case "CLERK" -> "Văn thư";
+                    case "CLERK" -> "Văn thư toàn cơ quan";
                     case "STAFF" -> "Chuyên viên";
-                    default -> r.getName();
+                    default -> r;
                 })
                 .reduce((a, b) -> a + ", " + b).orElse("");
         return new DispatchOptionsResponse.UserOption(u.getId(), u.getFullName(), u.getEmail(), deptName, rolesStr);
@@ -291,6 +296,7 @@ public class IncomingWorkflowService {
         doc.setCurrentHandler(chief);
         doc.getParticipants().add(sender);
         doc.getParticipants().add(chief);
+        logTransfer(docId, chief, note);
 
         appendTraceLog(doc, "Văn thư " + sender.getFullName() + " -> " + chief.getFullName(), note);
         docRepository.save(doc);
@@ -323,6 +329,7 @@ public class IncomingWorkflowService {
         doc.setStatus(IncomingDocumentStatus.WAITING_DIRECTOR);
         doc.setCurrentHandler(director);
         doc.getParticipants().add(director);
+        logTransfer(docId, director, req.getDirectiveNote());
 
         appendTraceLog(doc, "Chánh VP " + sender.getFullName() + " -> GĐ " + director.getFullName(), req.getDirectiveNote().trim());
         docRepository.save(doc);
@@ -345,6 +352,7 @@ public class IncomingWorkflowService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng nhập bút phê chỉ đạo của Giám đốc");
         }
 
+        publisher.publishEvent(new DocumentJournal.Entry("incoming", docId, "APPROVED", null, "Văn thư", req.getDirectiveNote()));
         doc.setStatus(IncomingDocumentStatus.APPROVED_WAITING_DISPATCH);
         doc.setCurrentHandler(null); // Trả về cho bộ phận Văn thư phân phối
 
@@ -432,6 +440,9 @@ public class IncomingWorkflowService {
             doc.getParticipants().add(assignee);
         }
         taskRepository.saveAll(tasksToSave);
+        assignees.values().forEach(u -> logTransfer(docId, u, title));
+        if (supervisor != null) logTransfer(docId, supervisor, "Giám sát");
+        if (supporter != null) logTransfer(docId, supporter, "Hỗ trợ");
 
         // Cấp quyền xem văn bản cho cả Người theo dõi và Người hỗ trợ (nếu có)
         if (supervisor != null) doc.getParticipants().add(supervisor);
@@ -446,6 +457,10 @@ public class IncomingWorkflowService {
         publisher.publishEvent(new IncomingDocumentChangedEvent(doc.getId()));
 
         return incomingDocumentService.findById(docId);
+    }
+
+    private void logTransfer(Long documentId, User receiver, String note) {
+        publisher.publishEvent(new DocumentJournal.Entry("incoming", documentId, "DELIVERED", receiver, null, note));
     }
 
     private void appendTraceLog(IncomingDocument doc, String actorLabel, String content) {

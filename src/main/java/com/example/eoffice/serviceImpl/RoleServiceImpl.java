@@ -29,7 +29,7 @@ public class RoleServiceImpl implements RoleService {
                 "Lãnh đạo cấp phó; xem và quản lý mọi nhóm công việc."});
         INFO.put("OFFICE_CHIEF", new String[]{"Chánh văn phòng",
                 "Cho ý kiến và trình Giám đốc đối với văn bản đến được giao."});
-        INFO.put("CLERK", new String[]{"Văn thư",
+        INFO.put("CLERK", new String[]{"Văn thư toàn cơ quan",
                 "Đăng ký, cấp số văn bản đến; trình lãnh đạo, phân phát; phát hành, ban hành, lưu trữ văn bản đi và nội bộ; quản lý sổ văn bản, loại văn bản, cơ quan."});
         INFO.put("HEAD", new String[]{"Trưởng phòng",
                 "Nhận và chủ trì công việc của phòng; tạo, quản lý nhóm công việc do mình tạo."});
@@ -53,7 +53,8 @@ public class RoleServiceImpl implements RoleService {
         for (Map.Entry<String, String[]> e : INFO.entrySet()) {
             Role r = byName.remove(e.getKey());
             if (r != null) {
-                result.add(new RoleResponse(r.getId(), r.getName(), e.getValue()[0], e.getValue()[1]));
+                if (!com.example.eoffice.entity.User.isDepartmentRole(r.getName()))
+                    result.add(new RoleResponse(r.getId(), r.getName(), e.getValue()[0], e.getValue()[1]));
             }
         }
         // Vai trò lạ (thêm tay trong DB): vẫn hiển thị để không bị mất

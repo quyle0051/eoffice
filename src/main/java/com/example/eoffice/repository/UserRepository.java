@@ -28,6 +28,8 @@ public interface UserRepository extends JpaRepository<User,Long> {
 
     boolean existsByEmailIgnoreCaseAndIdNot(String email, Long id);
 
+    boolean existsByAdditionalDepartments_Id(Long departmentId);
+
     boolean existsByDepartmentId(Long departmentId);
 
     @EntityGraph(attributePaths = {"department", "roles"})

@@ -168,7 +168,10 @@ public class InternalDocumentServiceImpl implements InternalDocumentService {
         } else {
             doc.setStatus(InternalDocumentStatus.REGISTERED);
         }
-        return saveAndNotify(doc);
+        InternalDocumentResponse saved = saveAndNotify(doc);
+        publisher.publishEvent(new DocumentJournal.Entry("internal", saved.getId(), "REGISTERED", null, null, null));
+        if (req.isIssueImmediately()) logIssue(doc);
+        return saved;
     }
 
     @Override
@@ -194,6 +197,7 @@ public class InternalDocumentServiceImpl implements InternalDocumentService {
         if (req.isIssueImmediately()) {
             doc.setStatus(InternalDocumentStatus.ISSUED);
             doc.setIssuedTime(LocalDateTime.now());
+            logIssue(doc);
         }
         return saveAndNotify(doc);
     }
@@ -261,6 +265,7 @@ public class InternalDocumentServiceImpl implements InternalDocumentService {
         }
         doc.setStatus(InternalDocumentStatus.ISSUED);
         doc.setIssuedTime(LocalDateTime.now());
+        logIssue(doc);
         return saveAndNotify(doc);
     }
 
@@ -272,6 +277,7 @@ public class InternalDocumentServiceImpl implements InternalDocumentService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Chỉ văn bản đã ban hành mới được lưu trữ");
         }
         doc.setStatus(InternalDocumentStatus.ARCHIVED);
+        publisher.publishEvent(new DocumentJournal.Entry("internal", id, "ARCHIVED", null, null, null));
         return saveAndNotify(doc);
     }
 
@@ -307,6 +313,10 @@ public class InternalDocumentServiceImpl implements InternalDocumentService {
     }
 
     /** Lưu văn bản, báo cho bộ đồng bộ Elasticsearch rồi trả về dữ liệu hiển thị. */
+    private void logIssue(InternalDocument doc) {
+        publisher.publishEvent(new DocumentJournal.Entry("internal", doc.getId(), "ISSUED", null, doc.getToPlaces(), null));
+    }
+
     private InternalDocumentResponse saveAndNotify(InternalDocument doc) {
         InternalDocument saved = repository.save(doc);
         publisher.publishEvent(new InternalDocumentChangedEvent(saved.getId()));

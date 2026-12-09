@@ -626,10 +626,13 @@ public class TaskServiceImpl implements TaskService {
     }
 
     private List<Department> assignableDepartments(Task parent) {
-        Department own = (parent.getAssignee() != null) ? parent.getAssignee().getDepartment() : null;
-        if (own == null) {
-            return List.of();
-        }
+        User assignee = parent.getAssignee();
+        if (assignee == null) return List.of();
+        Set<Long> roots = new HashSet<>();
+        if (assignee.getDepartment() != null) roots.add(assignee.getDepartment().getId());
+        assignee.getHeadedDepartments().forEach(unit -> roots.add(unit.getId()));
+        assignee.getDeputyDepartments().forEach(unit -> roots.add(unit.getId()));
+        if (roots.isEmpty()) return List.of();
         List<Department> all = departmentRepository.findAll();
         Map<Long, Long> parentOf = new HashMap<>();
         for (Department d : all) {
@@ -639,7 +642,7 @@ public class TaskServiceImpl implements TaskService {
         for (Department d : all) {
             Long current = d.getId();
             for (int depth = 0; current != null && depth < 50; depth++) {
-                if (current.equals(own.getId())) {
+                if (roots.contains(current)) {
                     result.add(d);
                     break;
                 }
@@ -677,7 +680,7 @@ public class TaskServiceImpl implements TaskService {
                 }
             }
             for (User u : userRepository.findAllByStatusOrderByFullNameAsc(UserStatus.ACTIVE)) {
-                if (u.getDepartment() != null && departmentIds.contains(u.getDepartment().getId())) {
+                if (u.assignedDepartments().stream().anyMatch(unit -> departmentIds.contains(unit.getId()))) {
                     ids.add(u.getId());
                 }
             }

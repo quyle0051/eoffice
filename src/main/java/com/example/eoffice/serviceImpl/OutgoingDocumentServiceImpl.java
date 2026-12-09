@@ -153,6 +153,8 @@ public class OutgoingDocumentServiceImpl implements OutgoingDocumentService {
         }
 
         OutgoingDocument saved = outgoingRepository.save(doc);
+        publisher.publishEvent(new DocumentJournal.Entry("outgoing", saved.getId(), "REGISTERED", null, null, null));
+        if (req.isIssueImmediately()) logIssue(saved);
         publisher.publishEvent(new OutgoingDocumentChangedEvent(saved.getId()));
         return toResponse(saved);
     }
@@ -169,7 +171,8 @@ public class OutgoingDocumentServiceImpl implements OutgoingDocumentService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Loại văn bản không tồn tại"));
 
         applyRequestToEntity(doc, req, book, type);
-        if (req.isIssueImmediately() && doc.getStatus() == OutgoingDocumentStatus.REGISTERED) {
+        boolean issuedNow = req.isIssueImmediately() && doc.getStatus() == OutgoingDocumentStatus.REGISTERED;
+        if (issuedNow) {
             doc.setStatus(OutgoingDocumentStatus.ISSUED);
             doc.setIssuedTime(LocalDateTime.now());
             doc.getRecipients().forEach(r -> {
@@ -180,6 +183,7 @@ public class OutgoingDocumentServiceImpl implements OutgoingDocumentService {
             });
         }
 
+        if (issuedNow) logIssue(doc);
         return saveAndNotify(doc);
     }
 
@@ -231,6 +235,7 @@ public class OutgoingDocumentServiceImpl implements OutgoingDocumentService {
                 }
             }
         }
+        logIssue(doc);
         return toResponse(outgoingRepository.save(doc));
     }
 
@@ -247,7 +252,12 @@ public class OutgoingDocumentServiceImpl implements OutgoingDocumentService {
                     .findFirst()
                     .ifPresent(r -> {
                         if (deliveryStatus != null && !deliveryStatus.isBlank()) {
-                            r.setDeliveryStatus(deliveryStatus.trim().toUpperCase());
+                            String status = deliveryStatus.trim().toUpperCase(java.util.Locale.ROOT);
+                            if (!status.equals(r.getDeliveryStatus())) {
+                                publisher.publishEvent(new DocumentJournal.Entry("outgoing", id, "DELIVERY_" + status,
+                                        null, r.getOrganName(), trackingNote));
+                            }
+                            r.setDeliveryStatus(status);
                         }
                         if (trackingNote != null) {
                             r.setTrackingNote(trackingNote.trim());
@@ -267,7 +277,17 @@ public class OutgoingDocumentServiceImpl implements OutgoingDocumentService {
         OutgoingDocument doc = outgoingRepository.findByIdAndDeletedFalse(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy văn bản đi"));
         doc.setStatus(OutgoingDocumentStatus.ARCHIVED);
+        publisher.publishEvent(new DocumentJournal.Entry("outgoing", id, "ARCHIVED", null, null, null));
         return toResponse(outgoingRepository.save(doc));
+    }
+
+    private void logIssue(OutgoingDocument doc) {
+        publisher.publishEvent(new DocumentJournal.Entry("outgoing", doc.getId(), "ISSUED", null, null, null));
+        if (doc.getRecipients() != null) {
+            doc.getRecipients().stream().filter(r -> "SENT".equals(r.getDeliveryStatus())).forEach(r ->
+                    publisher.publishEvent(new DocumentJournal.Entry("outgoing", doc.getId(), "DELIVERY_SENT",
+                            null, r.getOrganName(), r.getTrackingNote())));
+        }
     }
 
     /** Sổ được chọn phải đúng loại (văn bản đi). */

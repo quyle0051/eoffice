@@ -66,7 +66,8 @@ public class DepartmentServiceImpl implements DepartmentService {
         if (departmentRepository.existsByParentId(id)) {
             throw badRequest("Không thể xóa: phòng ban này còn phòng ban con");
         }
-        if (userRepository.existsByDepartmentId(id)) {
+        if (userRepository.existsByDepartmentId(id) || userRepository.existsByAdditionalDepartments_Id(id)
+                || department.getHead() != null || !department.getDeputies().isEmpty() || !department.getClerks().isEmpty()) {
             throw badRequest("Không thể xóa: phòng ban này còn người dùng");
         }
         try {
@@ -83,12 +84,20 @@ public class DepartmentServiceImpl implements DepartmentService {
         d.setName(req.getName().trim());
         d.setShortName(blankToNull(req.getShortName()));
         d.setParent(resolveParent(d, req.getParentId()));
-        d.setHead(req.getHeadId() == null ? null : findUser(req.getHeadId(), "Trưởng phòng đã chọn không tồn tại"));
-
+        if (req.getHeadId() != null && req.getDeputyIds() != null && req.getDeputyIds().contains(req.getHeadId())) {
+            throw badRequest("Một người không thể vừa là trưởng phòng vừa là phó phòng của cùng đơn vị");
+        }
+        User head = req.getHeadId() == null ? null : findUser(req.getHeadId(), "Trưởng phòng đã chọn không tồn tại");
+        var deputies = findUsers(req.getDeputyIds(), "Có phó phòng đã chọn không tồn tại");
+        var clerks = findUsers(req.getClerkIds(), "Có văn thư đã chọn không tồn tại");
+        if (head != null && (d.getHead() == null || !head.getId().equals(d.getHead().getId()))) requireActive(head);
+        deputies.stream().filter(user -> !d.getDeputies().contains(user)).forEach(this::requireActive);
+        clerks.stream().filter(user -> !d.getClerks().contains(user)).forEach(this::requireActive);
+        d.setHead(head);
         d.getDeputies().clear();
-        d.getDeputies().addAll(findUsers(req.getDeputyIds(), "Có phó phòng đã chọn không tồn tại"));
+        d.getDeputies().addAll(deputies);
         d.getClerks().clear();
-        d.getClerks().addAll(findUsers(req.getClerkIds(), "Có văn thư đã chọn không tồn tại"));
+        d.getClerks().addAll(clerks);
     }
 
     /** Tìm phòng ban cha và chặn vòng lặp (cha không được là chính nó hoặc con cháu của nó). */
@@ -108,6 +117,12 @@ public class DepartmentServiceImpl implements DepartmentService {
             }
         }
         return parent;
+    }
+
+    private void requireActive(User user) {
+        if (user.getStatus() != com.example.eoffice.entity.UserStatus.ACTIVE) {
+            throw badRequest("Tài khoản được bổ nhiệm phải đang hoạt động: " + user.getFullName());
+        }
     }
 
     private User findUser(Long id, String message) {

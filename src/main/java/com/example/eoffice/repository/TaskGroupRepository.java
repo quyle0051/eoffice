@@ -19,8 +19,9 @@ public interface TaskGroupRepository extends JpaRepository<TaskGroup, Long> {
     /** Các nhóm mà người dùng là thành viên. */
     @EntityGraph(attributePaths = {"members", "creator"})
     @Query("""
-            select g from TaskGroup g
-            where exists (select 1 from g.members m where m.email = :email)
+            select g from TaskGroup g left join g.creator c
+            where (c.email = :email and exists (select d.id from Department d where d.head = g.creator))
+               or exists (select 1 from g.members m where m.email = :email)
             order by g.id
             """)
     List<TaskGroup> findByMemberEmail(@Param("email") String email);

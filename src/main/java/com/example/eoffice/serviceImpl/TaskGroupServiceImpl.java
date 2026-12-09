@@ -27,10 +27,6 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class TaskGroupServiceImpl implements TaskGroupService {
 
-    /** Vai trò có chức năng nhóm công việc: Admin, Giám đốc, Phó giám đốc, Trưởng phòng. */
-    private static final Set<String> MANAGER_ROLES =
-            Set.of("ROLE_ADMIN", "ROLE_DIRECTOR", "ROLE_DEPUTY_DIRECTOR", "ROLE_HEAD");
-
     /** Vai trò được sửa, xóa mọi nhóm. Trưởng phòng chỉ sửa, xóa nhóm do chính mình tạo. */
     private static final Set<String> FULL_ACCESS_ROLES =
             Set.of("ROLE_ADMIN", "ROLE_DIRECTOR", "ROLE_DEPUTY_DIRECTOR");
@@ -45,7 +41,7 @@ public class TaskGroupServiceImpl implements TaskGroupService {
     @Transactional(readOnly = true)
     public List<TaskGroupResponse> findAll(String keyword, String email) {
         // Người có chức năng thấy mọi nhóm, người khác chỉ thấy nhóm mình là thành viên
-        List<TaskGroup> groups = hasAnyAuthority(MANAGER_ROLES)
+        List<TaskGroup> groups = hasAnyAuthority(FULL_ACCESS_ROLES)
                 ? repository.findAllByOrderByIdAsc()
                 : repository.findByMemberEmail(email);
 
@@ -63,7 +59,7 @@ public class TaskGroupServiceImpl implements TaskGroupService {
     public TaskGroupResponse findById(Long id, String email) {
         TaskGroup group = findOrThrow(id);
         boolean isMember = group.getMembers().stream().anyMatch(u -> email.equalsIgnoreCase(u.getEmail()));
-        if (!hasAnyAuthority(MANAGER_ROLES) && !isMember) {
+        if (!isMember && !canManage(group, email)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền xem nhóm công việc này");
         }
         return toResponse(group, email);
@@ -73,7 +69,10 @@ public class TaskGroupServiceImpl implements TaskGroupService {
     @Transactional(readOnly = true)
     public List<TaskGroupResponse.MemberDto> getMemberOptions() {
         requireManager();
+        var units = managedDepartments();
+        boolean unrestricted = hasAnyAuthority(FULL_ACCESS_ROLES);
         return userRepository.findAllByStatusOrderByFullNameAsc(UserStatus.ACTIVE).stream()
+                .filter(u -> unrestricted || belongsTo(u, units))
                 .map(this::toMember)
                 .toList();
     }
@@ -150,14 +149,31 @@ public class TaskGroupServiceImpl implements TaskGroupService {
         if (users.size() != distinct.size()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Có thành viên được chọn không tồn tại");
         }
+        boolean unrestricted = hasAnyAuthority(FULL_ACCESS_ROLES);
+        var units = managedDepartments();
         for (User u : users) {
             if (u.getStatus() != UserStatus.ACTIVE) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "Không thể thêm người dùng đã bị khóa: " + u.getFullName());
             }
+            if (!unrestricted && !belongsTo(u, units)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Thành viên phải thuộc đơn vị bạn phụ trách");
+            }
             members.add(u);
         }
         return members;
+    }
+
+    private Set<Long> managedDepartments() {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null) return Set.of();
+        return userRepository.findByEmail(auth.getName()).stream()
+                .flatMap(user -> user.getHeadedDepartments().stream())
+                .map(unit -> unit.getId()).collect(java.util.stream.Collectors.toSet());
+    }
+
+    private boolean belongsTo(User user, Set<Long> units) {
+        return user.assignedDepartments().stream().anyMatch(unit -> units.contains(unit.getId()));
     }
 
     private boolean hasAnyAuthority(Set<String> roles) {
@@ -166,7 +182,7 @@ public class TaskGroupServiceImpl implements TaskGroupService {
     }
 
     private void requireManager() {
-        if (!hasAnyAuthority(MANAGER_ROLES)) {
+        if (!hasAnyAuthority(FULL_ACCESS_ROLES) && managedDepartments().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Chỉ Admin, Giám đốc, Phó giám đốc hoặc Trưởng phòng được quản lý nhóm công việc");
         }
@@ -176,9 +192,8 @@ public class TaskGroupServiceImpl implements TaskGroupService {
         if (hasAnyAuthority(FULL_ACCESS_ROLES)) {
             return true;
         }
-        return hasAnyAuthority(MANAGER_ROLES)
-                && group.getCreator() != null
-                && email.equalsIgnoreCase(group.getCreator().getEmail());
+        return group.getCreator() != null && email.equalsIgnoreCase(group.getCreator().getEmail())
+                && !group.getCreator().getHeadedDepartments().isEmpty();
     }
 
     private void requireCanManage(TaskGroup group, String email) {

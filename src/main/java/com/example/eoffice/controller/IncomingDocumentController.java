@@ -133,6 +133,7 @@ public class IncomingDocumentController {
 
     @GetMapping("/{id:\\d+}/attachment")
     public ResponseEntity<Resource> downloadAttachment(@PathVariable("id") Long id) {
+        service.findById(id);
         IncomingDocument doc = docRepository.findByIdAndDeletedFalse(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy văn bản đến"));
         if (doc.getAttachmentPath() == null) {

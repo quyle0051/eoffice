@@ -14,6 +14,9 @@ public class UserResponse {
     private String phone;
     private Long departmentId;
     private String departmentName;
+    public record Assignment(Long departmentId, String departmentName, boolean primaryUnit,
+                             boolean additional, List<String> positions) {}
+    private List<Assignment> assignments;
     private String status;
     private List<String> roles;
 }
