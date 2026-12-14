@@ -44,6 +44,9 @@ public class OutgoingDocument {
     @Column(nullable = false, length = 500)
     private String subject;
 
+    @Embedded
+    private ReplyReference replyTo;
+
     @Column(length = 30)
     private String language = "Tiếng Việt";
 

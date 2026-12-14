@@ -22,8 +22,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -44,6 +42,7 @@ public class IncomingDocumentServiceImpl implements IncomingDocumentService {
     private static final String DEFAULT_LANGUAGE = "Tiếng Việt";
 
     private final IncomingDocumentRepository repository;
+    private final ReplyDocuments replyDocuments;
     private final DocumentBookRepository bookRepository;
     private final DocumentTypeRepository typeRepository;
     private final TaskRepository taskRepository;
@@ -54,7 +53,7 @@ public class IncomingDocumentServiceImpl implements IncomingDocumentService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<IncomingDocumentResponse> search(IncomingSearchRequest req) {
-        String viewerEmail = resolveRestrictedViewerEmail();
+        String viewerEmail = ReplyDocuments.resolveRestrictedViewerEmail();
         try {
             // Ưu tiên Elasticsearch: tìm toàn văn, bỏ dấu tiếng Việt, xếp theo độ liên quan
             IncomingSearchService.IdPage found = searchService.search(req, viewerEmail);
@@ -116,21 +115,11 @@ public class IncomingDocumentServiceImpl implements IncomingDocumentService {
     @Transactional(readOnly = true)
     public IncomingDocumentResponse findById(Long id) {
         IncomingDocument document = findDocOrThrow(id);
-        String viewerEmail = resolveRestrictedViewerEmail();
+        String viewerEmail = ReplyDocuments.resolveRestrictedViewerEmail();
         if (viewerEmail != null && !canUserViewDocument(document, viewerEmail)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền xem văn bản này");
         }
         return toResponse(document);
-    }
-
-    private String resolveRestrictedViewerEmail() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated()) {
-            return null;
-        }
-        boolean isAdminOrClerk = auth.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_CLERK"));
-        return isAdminOrClerk ? null : auth.getName();
     }
 
     private boolean canUserViewDocument(IncomingDocument doc, String email) {
@@ -279,6 +268,7 @@ public class IncomingDocumentServiceImpl implements IncomingDocumentService {
                 .codeNotation(incomingDocument.getCodeNotation())
                 .issuedDate(incomingDocument.getIssuedDate())
                 .organName(incomingDocument.getOrganName())
+                .replyTo(incomingDocument.getReplyTo())
                 .subject(incomingDocument.getSubject())
                 .language(incomingDocument.getLanguage())
                 .pageAmount(incomingDocument.getPageAmount())
@@ -317,6 +307,10 @@ public class IncomingDocumentServiceImpl implements IncomingDocumentService {
 
 
     private void copyFromRequest(IncomingDocument doc, IncomingDocumentRequest request) {
+        if (request.getReplyTo() != null && !request.getReplyTo().equals(doc.getReplyTo())) {
+            replyDocuments.validate(request.getReplyTo(), "incoming", doc.getId());
+        }
+        doc.setReplyTo(request.getReplyTo());
         doc.setSubject(request.getSubject().trim());
         doc.setCodeNumber(cleanText(request.getCodeNumber()));
         doc.setCodeNotation(cleanText(request.getCodeNotation()));

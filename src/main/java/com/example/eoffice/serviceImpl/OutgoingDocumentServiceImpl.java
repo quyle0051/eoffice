@@ -38,6 +38,7 @@ import java.util.stream.Collectors;
 public class OutgoingDocumentServiceImpl implements OutgoingDocumentService {
 
     private final OutgoingDocumentRepository outgoingRepository;
+    private final ReplyDocuments replyDocuments;
     private final DocumentBookRepository bookRepository;
     private final DocumentTypeRepository typeRepository;
     private final OrganRepository organRepository;
@@ -322,6 +323,10 @@ public class OutgoingDocumentServiceImpl implements OutgoingDocumentService {
         doc.setCodeNotation(req.getCodeNotation().trim());
         doc.setIssuedDate(req.getIssuedDate());
         doc.setOrganName(req.getOrganName().trim());
+        if (req.getReplyTo() != null && !req.getReplyTo().equals(doc.getReplyTo())) {
+            replyDocuments.validate(req.getReplyTo(), "outgoing", doc.getId());
+        }
+        doc.setReplyTo(req.getReplyTo());
         doc.setSubject(req.getSubject().trim());
         doc.setLanguage(req.getLanguage() != null && !req.getLanguage().isBlank() ? req.getLanguage().trim() : "Tiếng Việt");
         doc.setPageAmount(req.getPageAmount() != null && req.getPageAmount() > 0 ? req.getPageAmount() : 1);
@@ -405,6 +410,7 @@ public class OutgoingDocumentServiceImpl implements OutgoingDocumentService {
                 .codeNotation(d.getCodeNotation())
                 .issuedDate(d.getIssuedDate())
                 .organName(d.getOrganName())
+                .replyTo(d.getReplyTo())
                 .subject(d.getSubject())
                 .language(d.getLanguage())
                 .pageAmount(d.getPageAmount())

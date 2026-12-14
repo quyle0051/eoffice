@@ -1,5 +1,7 @@
 package com.example.eoffice.dto;
 
+import com.example.eoffice.entity.ReplyReference;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -37,6 +39,7 @@ public class OutgoingDocumentRequest {
     @NotBlank(message = "Trích yếu nội dung không được để trống")
     @Size(max = 500)
     private String subject;
+    private ReplyReference replyTo;
 
     @Size(max = 30)
     private String language = "Tiếng Việt";

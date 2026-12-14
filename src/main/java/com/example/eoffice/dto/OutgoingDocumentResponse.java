@@ -1,5 +1,7 @@
 package com.example.eoffice.dto;
 
+import com.example.eoffice.entity.ReplyReference;
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -24,6 +26,7 @@ public class OutgoingDocumentResponse {
     private LocalDate issuedDate;
     private String organName;
     private String subject;
+    private ReplyReference replyTo;
     private String language;
     private Integer pageAmount;
     private String description;

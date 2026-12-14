@@ -1,5 +1,7 @@
 package com.example.eoffice.dto;
 
+import com.example.eoffice.entity.ReplyReference;
+
 import jakarta.validation.constraints.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -18,6 +20,7 @@ public class IncomingDocumentRequest {
     @NotBlank(message = "Trích yếu không được để trống")
     @Size(max = 500, message = "Trích yếu tối đa 500 ký tự")
     private String subject;
+    private ReplyReference replyTo;
 
     @Size(max = 11, message = "Số văn bản tối đa 11 ký tự")
     private String codeNumber;
