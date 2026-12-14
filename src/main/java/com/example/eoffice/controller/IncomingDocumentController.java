@@ -42,6 +42,14 @@ public class IncomingDocumentController {
     private final ApplicationEventPublisher publisher;
 
     private final Path uploadDir = Paths.get("uploads/incoming");
+
+    @GetMapping("/next-arrival-number")
+    public java.util.Map<String, Long> previewArrivalNumber(
+            @RequestParam("documentBookId") Long documentBookId,
+            @RequestParam("arrivalDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate arrivalDate) {
+        return java.util.Map.of("arrivalNumber", service.previewArrivalNumber(documentBookId, arrivalDate));
+    }
+
     @GetMapping
     public PageResponse<IncomingDocumentResponse> search(IncomingSearchRequest request) {
         return service.search(request);

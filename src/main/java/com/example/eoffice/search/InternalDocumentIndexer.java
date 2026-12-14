@@ -5,7 +5,7 @@ import com.example.eoffice.repository.InternalDocumentRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
-import org.springframework.scheduling.annotation.Async;
+import org.springframework.data.elasticsearch.core.RefreshPolicy;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,14 +44,15 @@ public class InternalDocumentIndexer {
         return s == null ? null : Normalizer.normalize(s, Normalizer.Form.NFC);
     }
 
-    @Async
+    // Finish indexing on the saving thread so the next list request sees the committed change.
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onChanged(InternalDocumentChangedEvent event) {
         try {
+            ElasticsearchOperations searchable = operations.withRefreshPolicy(RefreshPolicy.WAIT_UNTIL);
             repository.findByIdAndDeletedFalse(event.id()).ifPresentOrElse(
-                    d -> operations.save(toIndex(d)),
-                    () -> operations.delete(String.valueOf(event.id()), InternalDocumentIndex.class));
+                    d -> searchable.save(toIndex(d)),
+                    () -> searchable.delete(String.valueOf(event.id()), InternalDocumentIndex.class));
         } catch (Exception ex) {
             log.warn("Không đồng bộ được văn bản nội bộ {} sang Elasticsearch: {}", event.id(), ex.getMessage());
         }

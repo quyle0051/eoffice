@@ -55,14 +55,20 @@ public interface IncomingDocumentRepository extends JpaRepository<IncomingDocume
     List<IncomingDocument> findAllByIdInAndDeletedFalse(Collection<Long> ids);
 
     @Query("""
-            select max(d.arrivalNumber) from IncomingDocument d
+            select distinct d.arrivalNumber from IncomingDocument d
             where d.documentBook.id = :bookId
               and d.arrivalDate >= :fromDate
               and d.arrivalDate <= :toDate
+              and d.arrivalNumber > 0
+            order by d.arrivalNumber
             """)
-    Long findMaxArrivalNumber(@Param("bookId") Long bookId,
-                              @Param("fromDate") LocalDate fromDate,
-                              @Param("toDate") LocalDate toDate);
+    List<Long> findReservedArrivalNumbers(@Param("bookId") Long bookId,
+                                          @Param("fromDate") LocalDate fromDate,
+                                          @Param("toDate") LocalDate toDate);
 
     boolean existsByDocumentTypeIdAndDeletedFalse(Long documentTypeId);
+
+    // Include soft-deleted records: a registered number remains reserved.
+    boolean existsByDocumentBookIdAndArrivalNumberAndArrivalDateBetween(
+            Long bookId, Long arrivalNumber, LocalDate fromDate, LocalDate toDate);
 }

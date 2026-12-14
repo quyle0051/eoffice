@@ -142,6 +142,21 @@ public class IncomingDocumentServiceImpl implements IncomingDocumentService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Long previewArrivalNumber(Long documentBookId, LocalDate arrivalDate) {
+        if (arrivalDate == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng chọn ngày đến");
+        }
+        DocumentBook book = bookRepository.findByIdAndDeletedFalse(documentBookId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Sổ văn bản không tồn tại hoặc đã bị xóa"));
+        if (book.getBookType() == null || !"INCOMING".equals(book.getBookType().getCode())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng chọn sổ văn bản đến");
+        }
+        // Preview only; create() still locks the book and allocates the final number.
+        return nextArrivalNumber(book.getId(), arrivalDate);
+    }
+
+    @Override
     @Transactional
     public IncomingDocumentResponse create(IncomingDocumentRequest request) {
         DocumentBook book = findBookForUpdateOrThrow(request.getDocumentBookId());
@@ -153,7 +168,18 @@ public class IncomingDocumentServiceImpl implements IncomingDocumentService {
         copyFromRequest(doc, request);
         checkDates(doc);
 
-        doc.setArrivalNumber(nextArrivalNumber(book.getId(), doc.getArrivalDate()));
+        Long number = request.getArrivalNumber();
+        if (number == null) number = nextArrivalNumber(book.getId(), doc.getArrivalDate());
+        if (number <= 0 || number > 9007199254740991L) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Số đến phải là số nguyên dương trong phạm vi cho phép");
+        }
+        int year = doc.getArrivalDate().getYear();
+        if (repository.existsByDocumentBookIdAndArrivalNumberAndArrivalDateBetween(
+                book.getId(), number, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Số đến " + number + " đã tồn tại trong sổ văn bản năm " + year + ". Vui lòng nhập số khác.");
+        }
+        doc.setArrivalNumber(number);
 
         IncomingDocument saved = repository.save(doc);
         publisher.publishEvent(new DocumentJournal.Entry("incoming", saved.getId(), "REGISTERED", null, null, null));
@@ -165,6 +191,10 @@ public class IncomingDocumentServiceImpl implements IncomingDocumentService {
     @Transactional
     public IncomingDocumentResponse update(Long id, IncomingDocumentRequest request) {
         IncomingDocument doc = findDocOrThrow(id);
+
+        if (request.getArrivalNumber() != null && !request.getArrivalNumber().equals(doc.getArrivalNumber())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Không được đổi số đến của văn bản đã đăng ký");
+        }
 
         DocumentBook oldBook = doc.getDocumentBook();
         if (oldBook != null && !oldBook.getId().equals(request.getDocumentBookId())) {
@@ -333,11 +363,14 @@ public class IncomingDocumentServiceImpl implements IncomingDocumentService {
         LocalDate startOfYear = LocalDate.of(arrivalDate.getYear(), 1, 1);
         LocalDate endOfYear = LocalDate.of(arrivalDate.getYear(), 12, 31);
 
-        Long max = repository.findMaxArrivalNumber(bookId, startOfYear, endOfYear);
-        if (max == null) {
-            return 1L;
+        long candidate = 1L;
+        for (long reserved : repository.findReservedArrivalNumbers(bookId, startOfYear, endOfYear)) {
+            if (reserved > candidate) {
+                break;
+            }
+            candidate = reserved + 1;
         }
-        return max + 1;
+        return candidate;
     }
 
     private String cleanText(String text) {

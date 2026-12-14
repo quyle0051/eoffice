@@ -47,6 +47,10 @@ public class IncomingDocumentRequest {
     /** Để trống thì lấy ngày hôm nay. */
     private LocalDate arrivalDate;
 
+    @Positive(message = "Số đến phải là số nguyên dương")
+    @Max(value = 9007199254740991L, message = "Số đến vượt quá giá trị cho phép")
+    private Long arrivalNumber;
+
     @Size(max = 100, message = "Chức vụ người ký tối đa 100 ký tự")
     private String signerPosition;
 

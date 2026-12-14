@@ -8,6 +8,8 @@ import com.example.eoffice.dto.PageResponse;
 import java.time.LocalDate;
 
 public interface IncomingDocumentService {
+    Long previewArrivalNumber(Long documentBookId, LocalDate arrivalDate);
+
     PageResponse<IncomingDocumentResponse> search(IncomingSearchRequest request);
 
     IncomingDocumentResponse findById(Long id);
