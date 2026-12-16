@@ -71,6 +71,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST,
                                 "/api/incoming-documents",
                                 "/api/incoming-documents/*/attachment",
+                                "/api/incoming-documents/*/paper-directives",
                                 "/api/incoming-documents/*/submit-chief",
                                 "/api/incoming-documents/*/dispatch",
                                 "/api/incoming-documents/*/dispatch-task").hasAnyRole(ADMIN, CLERK)
