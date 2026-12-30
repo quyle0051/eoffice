@@ -49,9 +49,10 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
                 .cors(Customizer.withDefaults())
-                .csrf(csrf -> csrf.disable())
+                // SPA: token nằm trong cookie XSRF-TOKEN, Angular gửi lại qua header X-XSRF-TOKEN
+                .csrf(csrf -> csrf.spa())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/login", "/error").permitAll()
+                        .requestMatchers("/api/auth/login", "/api/auth/csrf", "/error").permitAll()
                         //.requestMatchers("/api/users/**").hasRole("ADMIN") //dung cho phan quyen
                         // Quản trị hệ thống: chỉ ADMIN
                         .requestMatchers("/api/admin/**", "/api/users/**", "/api/roles/**").hasRole(ADMIN)

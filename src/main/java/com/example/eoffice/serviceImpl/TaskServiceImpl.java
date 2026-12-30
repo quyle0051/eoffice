@@ -313,11 +313,9 @@ public class TaskServiceImpl implements TaskService {
                         continue;
                     }
 
-                    String originalName = file.getOriginalFilename() != null
-                            ? file.getOriginalFilename()
-                            : "report_file";
+                    String originalName = UploadPaths.safeName(file.getOriginalFilename(), "report_file");
                     String storedName = savedPost.getId() + "_" + UUID.randomUUID() + "_" + originalName;
-                    Path target = postUploadDir.resolve(storedName);
+                    Path target = UploadPaths.resolve(postUploadDir, storedName);
                     Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
 
                     TaskPostAttachment att = new TaskPostAttachment();

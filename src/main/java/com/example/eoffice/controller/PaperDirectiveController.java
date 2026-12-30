@@ -44,7 +44,7 @@ public class PaperDirectiveController {
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @Transactional
+    @Transactional(rollbackFor = IOException.class)
     public Summary save(@PathVariable Long documentId, @RequestParam MultipartFile file,
                         @RequestParam String note, Principal user) throws IOException {
         incoming.findById(documentId);

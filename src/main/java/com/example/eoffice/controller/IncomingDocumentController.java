@@ -1,5 +1,6 @@
 package com.example.eoffice.controller;
 
+import com.example.eoffice.serviceImpl.UploadPaths;
 import com.example.eoffice.dto.DispatchOptionsResponse;
 import com.example.eoffice.dto.IncomingDispatchRequest;
 import com.example.eoffice.dto.IncomingDocumentRequest;
@@ -139,9 +140,9 @@ public class IncomingDocumentController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy văn bản đến"));
         try {
             Files.createDirectories(uploadDir);
-            String originalName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "attachment";
+            String originalName = UploadPaths.safeName(file.getOriginalFilename(), "attachment");
             String storedName = id + "_" + UUID.randomUUID() + "_" + originalName;
-            Path target = uploadDir.resolve(storedName);
+            Path target = UploadPaths.resolve(uploadDir, storedName);
             Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
 
             doc.setAttachmentName(originalName);
@@ -175,7 +176,9 @@ public class IncomingDocumentController {
             String encodedName = URLEncoder.encode(doc.getAttachmentName(), StandardCharsets.UTF_8).replace("+", "%20");
             return ResponseEntity.ok()
                     .contentType(MediaType.parseMediaType(contentType))
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename*=UTF-8''" + encodedName)
+                    .header(HttpHeaders.CONTENT_DISPOSITION,
+                            AttachmentDisposition.header(contentType, encodedName))
+                    .header("X-Content-Type-Options", "nosniff")
                     .body(resource);
         } catch (IOException e) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Không thể đọc file đính kèm");

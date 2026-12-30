@@ -56,6 +56,12 @@ public class AuthController {
         }
     }
 
+    // cấp cookie CSRF trước khi đăng nhập (bộ lọc CSRF tự ghi cookie vào phản hồi)
+    @GetMapping("/csrf")
+    public ResponseEntity<Void> csrf() {
+        return ResponseEntity.noContent().build();
+    }
+
     // kiểm tra đang đăng nhập hay chưa
     @GetMapping("/me")
     public Map<String, Object> me(Authentication auth) {

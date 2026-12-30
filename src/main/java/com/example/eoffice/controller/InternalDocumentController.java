@@ -104,16 +104,12 @@ public class InternalDocumentController {
             if (contentType == null) {
                 contentType = MediaType.APPLICATION_OCTET_STREAM_VALUE;
             }
-            // Chỉ cho trình duyệt mở trực tiếp PDF và ảnh (trừ SVG).
-            // Các loại khác bắt tải về để tránh chạy mã trong tệp.
-            boolean safeInline = contentType.equals("application/pdf")
-                    || (contentType.startsWith("image/") && !contentType.contains("svg"));
             String name = doc.getAttachmentName() != null ? doc.getAttachmentName() : "attachment";
             String encodedName = URLEncoder.encode(name, StandardCharsets.UTF_8).replace("+", "%20");
             return ResponseEntity.ok()
                     .contentType(MediaType.parseMediaType(contentType))
                     .header(HttpHeaders.CONTENT_DISPOSITION,
-                            (safeInline ? "inline" : "attachment") + "; filename*=UTF-8''" + encodedName)
+                            AttachmentDisposition.header(contentType, encodedName))
                     .header("X-Content-Type-Options", "nosniff")
                     .body(resource);
         } catch (IOException e) {

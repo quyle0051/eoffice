@@ -137,7 +137,9 @@ public class TaskController {
             String encodedName = URLEncoder.encode(att.getFileName(), StandardCharsets.UTF_8).replace("+", "%20");
             return ResponseEntity.ok()
                     .contentType(MediaType.parseMediaType(contentType))
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename*=UTF-8''" + encodedName)
+                    .header(HttpHeaders.CONTENT_DISPOSITION,
+                            AttachmentDisposition.header(contentType, encodedName))
+                    .header("X-Content-Type-Options", "nosniff")
                     .body(resource);
         } catch (IOException e) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Không thể đọc tệp đính kèm");

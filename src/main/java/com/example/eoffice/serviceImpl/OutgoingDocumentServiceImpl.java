@@ -219,9 +219,9 @@ public class OutgoingDocumentServiceImpl implements OutgoingDocumentService {
 
         try {
             Files.createDirectories(uploadDir);
-            String originalName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "outgoing.pdf";
+            String originalName = UploadPaths.safeName(file.getOriginalFilename(), "outgoing.pdf");
             String storedName = doc.getId() + "_" + UUID.randomUUID() + "_" + originalName;
-            Path target = uploadDir.resolve(storedName);
+            Path target = UploadPaths.resolve(uploadDir, storedName);
             Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
 
             doc.setAttachmentName(originalName);
