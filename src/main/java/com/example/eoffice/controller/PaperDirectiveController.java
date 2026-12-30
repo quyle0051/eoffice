@@ -52,8 +52,9 @@ public class PaperDirectiveController {
         if (note.isBlank() || note.length() > 5000) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bút phê phải có từ 1 đến 5.000 ký tự");
         }
-        if (file.isEmpty() || file.getSize() > 15 * 1024 * 1024) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tệp trống hoặc vượt quá 15 MB");
+        // Spring applies the same multipart file limit as document registration.
+        if (file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tệp trống");
         }
         byte[] data = file.getBytes();
         String type = detectType(data);
