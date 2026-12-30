@@ -44,10 +44,10 @@ public class IncomingDocumentController {
     private final Path uploadDir = Paths.get("uploads/incoming");
 
     @GetMapping("/next-arrival-number")
-    public com.example.eoffice.dto.ArrivalNumberPreview previewArrivalNumber(
+    public java.util.Map<String, Long> previewArrivalNumber(
             @RequestParam("documentBookId") Long documentBookId,
             @RequestParam("arrivalDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate arrivalDate) {
-        return service.previewArrivalNumber(documentBookId, arrivalDate);
+        return java.util.Map.of("arrivalNumber", service.previewArrivalNumber(documentBookId, arrivalDate));
     }
 
     @GetMapping

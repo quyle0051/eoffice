@@ -1,8 +1,6 @@
 package com.example.eoffice.serviceImpl;
 
 
-import java.util.ArrayList;
-import com.example.eoffice.dto.ArrivalNumberPreview;
 import com.example.eoffice.dto.IncomingDocumentRequest;
 import com.example.eoffice.dto.IncomingDocumentResponse;
 import com.example.eoffice.dto.IncomingSearchRequest;
@@ -40,8 +38,6 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class IncomingDocumentServiceImpl implements IncomingDocumentService {
-
-    private static final int MAX_MISSING_SHOWN = 20;
 
     private static final String DEFAULT_LANGUAGE = "Tiếng Việt";
 
@@ -136,7 +132,7 @@ public class IncomingDocumentServiceImpl implements IncomingDocumentService {
 
     @Override
     @Transactional(readOnly = true)
-    public ArrivalNumberPreview previewArrivalNumber(Long documentBookId, LocalDate arrivalDate) {
+    public Long previewArrivalNumber(Long documentBookId, LocalDate arrivalDate) {
         if (arrivalDate == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng chọn ngày đến");
         }
@@ -146,7 +142,7 @@ public class IncomingDocumentServiceImpl implements IncomingDocumentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng chọn sổ văn bản đến");
         }
         // Preview only; create() still locks the book and allocates the final number.
-        return arrivalNumberPreview(book.getId(), arrivalDate);
+        return nextArrivalNumber(book.getId(), arrivalDate);
     }
 
     @Override
@@ -162,8 +158,7 @@ public class IncomingDocumentServiceImpl implements IncomingDocumentService {
         checkDates(doc);
 
         Long number = request.getArrivalNumber();
-        ArrivalNumberPreview preview = arrivalNumberPreview(book.getId(), doc.getArrivalDate());
-        if (number == null) number = preview.arrivalNumber();
+        if (number == null) number = nextArrivalNumber(book.getId(), doc.getArrivalDate());
         if (number <= 0 || number > 9007199254740991L) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Số đến phải là số nguyên dương trong phạm vi cho phép");
         }
@@ -172,10 +167,6 @@ public class IncomingDocumentServiceImpl implements IncomingDocumentService {
                 book.getId(), number, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Số đến " + number + " đã tồn tại trong sổ văn bản năm " + year + ". Vui lòng nhập số khác.");
-        }
-        if (number < preview.arrivalNumber()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Không cấp bù số đến " + number + ". Số đến tiếp theo là " + preview.arrivalNumber() + ".");
         }
         doc.setArrivalNumber(number);
 
@@ -362,23 +353,18 @@ public class IncomingDocumentServiceImpl implements IncomingDocumentService {
         }
     }
 
-    /** Số tiếp theo là số lớn nhất đã cấp cộng một, giữ đúng trình tự tiếp nhận (Điều 22 NĐ 30/2020/NĐ-CP). */
-    private ArrivalNumberPreview arrivalNumberPreview(Long bookId, LocalDate arrivalDate) {
+    private Long nextArrivalNumber(Long bookId, LocalDate arrivalDate) {
         LocalDate startOfYear = LocalDate.of(arrivalDate.getYear(), 1, 1);
         LocalDate endOfYear = LocalDate.of(arrivalDate.getYear(), 12, 31);
 
-        List<Long> missing = new ArrayList<>();
-        long missingCount = 0;
-        long next = 1L;
-        // Danh sách tăng dần, gồm cả số của hồ sơ đã xóa mềm.
+        long candidate = 1L;
         for (long reserved : repository.findReservedArrivalNumbers(bookId, startOfYear, endOfYear)) {
-            missingCount += reserved - next;
-            for (long n = next; n < reserved && missing.size() < MAX_MISSING_SHOWN; n++) {
-                missing.add(n);
+            if (reserved > candidate) {
+                break;
             }
-            next = reserved + 1;
+            candidate = reserved + 1;
         }
-        return new ArrivalNumberPreview(next, missing, missingCount);
+        return candidate;
     }
 
     private String cleanText(String text) {
