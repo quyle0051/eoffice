@@ -23,7 +23,7 @@ public interface OutgoingDocumentRepository extends JpaRepository<OutgoingDocume
     long countByDocumentBookIdAndDeletedFalse(Long documentBookId);
 
     boolean existsByDocumentBookIdAndDeletedFalse(Long bookId);
-    
+
     /** Dùng để dựng lại index Elasticsearch theo từng lô. */
     Page<OutgoingDocument> findByDeletedFalse(Pageable pageable);
 

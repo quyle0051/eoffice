@@ -8,7 +8,6 @@ import com.example.eoffice.entity.Organ;
 import com.example.eoffice.entity.OutgoingDocument;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -31,7 +30,8 @@ public interface OutgoingDocumentService {
 
     OutgoingDocumentResponse issueDocument(Long id);
 
-    OutgoingDocumentResponse updateRecipientStatus(Long id, Long recipientId, String deliveryStatus, String trackingNote);
+    OutgoingDocumentResponse updateRecipientStatus(Long id, Long recipientId, String deliveryStatus,
+            String trackingNote);
 
     OutgoingDocumentResponse archiveDocument(Long id);
 

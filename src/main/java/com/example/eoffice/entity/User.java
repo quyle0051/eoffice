@@ -1,6 +1,19 @@
 package com.example.eoffice.entity;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -56,7 +69,9 @@ public class User {
 
     public Set<Department> assignedDepartments() {
         Set<Department> result = new HashSet<>(additionalDepartments);
-        if (department != null) result.add(department);
+        if (department != null) {
+            result.add(department);
+        }
         result.addAll(headedDepartments);
         result.addAll(deputyDepartments);
         result.addAll(clerkDepartments);
@@ -65,9 +80,15 @@ public class User {
 
     public java.util.List<String> positionsAt(Department unit) {
         var positions = new java.util.ArrayList<String>();
-        if (headedDepartments.contains(unit)) positions.add("Trưởng phòng");
-        if (deputyDepartments.contains(unit)) positions.add("Phó phòng");
-        if (clerkDepartments.contains(unit)) positions.add("Văn thư đơn vị");
+        if (headedDepartments.contains(unit)) {
+            positions.add("Trưởng phòng");
+        }
+        if (deputyDepartments.contains(unit)) {
+            positions.add("Phó phòng");
+        }
+        if (clerkDepartments.contains(unit)) {
+            positions.add("Văn thư đơn vị");
+        }
         return positions;
     }
 

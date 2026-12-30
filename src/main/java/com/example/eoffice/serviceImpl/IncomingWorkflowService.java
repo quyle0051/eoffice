@@ -4,8 +4,19 @@ import com.example.eoffice.dto.DispatchOptionsResponse;
 import com.example.eoffice.dto.IncomingDispatchRequest;
 import com.example.eoffice.dto.IncomingDocumentResponse;
 import com.example.eoffice.dto.IncomingWorkflowRequest;
-import com.example.eoffice.entity.*;
-import com.example.eoffice.repository.*;
+import com.example.eoffice.entity.Department;
+import com.example.eoffice.entity.IncomingDocument;
+import com.example.eoffice.entity.IncomingDocumentStatus;
+import com.example.eoffice.entity.Task;
+import com.example.eoffice.entity.TaskGroup;
+import com.example.eoffice.entity.TaskStatus;
+import com.example.eoffice.entity.User;
+import com.example.eoffice.entity.UserStatus;
+import com.example.eoffice.repository.DepartmentRepository;
+import com.example.eoffice.repository.IncomingDocumentRepository;
+import com.example.eoffice.repository.TaskGroupRepository;
+import com.example.eoffice.repository.TaskRepository;
+import com.example.eoffice.repository.UserRepository;
 import com.example.eoffice.search.IncomingDocumentChangedEvent;
 import com.example.eoffice.service.IncomingDocumentService;
 import lombok.RequiredArgsConstructor;
@@ -20,7 +31,13 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -60,22 +77,28 @@ public class IncomingWorkflowService {
                 .stream().map(d -> {
                     List<DispatchOptionsResponse.UserOption> deputyList = (d.getDeputies() == null)
                             ? List.of()
-                            : d.getDeputies().stream().filter(u -> u.getStatus() == UserStatus.ACTIVE).map(this::toUserOption).toList();
+                            : d.getDeputies().stream().filter(u -> u.getStatus() == UserStatus.ACTIVE)
+                                    .map(this::toUserOption).toList();
                     List<DispatchOptionsResponse.UserOption> clerkList = (d.getClerks() == null)
                             ? List.of()
-                            : d.getClerks().stream().filter(u -> u.getStatus() == UserStatus.ACTIVE).map(this::toUserOption).toList();
+                            : d.getClerks().stream().filter(u -> u.getStatus() == UserStatus.ACTIVE)
+                                    .map(this::toUserOption).toList();
 
                     Long firstDeputyId = deputyList.isEmpty() ? null : deputyList.get(0).getId();
-                    String allDeputyNames = deputyList.isEmpty() ? null :
-                            deputyList.stream().map(DispatchOptionsResponse.UserOption::getFullName).reduce((a, b) -> a + ", " + b).orElse(null);
+                    String allDeputyNames = deputyList.isEmpty() ? null
+                            : deputyList.stream().map(DispatchOptionsResponse.UserOption::getFullName)
+                                    .reduce((a, b) -> a + ", " + b).orElse(null);
                     String firstDeputyEmail = deputyList.isEmpty() ? null : deputyList.get(0).getEmail();
 
                     return new DispatchOptionsResponse.DepartmentOption(
                             d.getId(),
                             d.getName(),
-                            d.getHead() != null && d.getHead().getStatus() == UserStatus.ACTIVE ? d.getHead().getId() : null,
-                            d.getHead() != null && d.getHead().getStatus() == UserStatus.ACTIVE ? d.getHead().getFullName() : null,
-                            d.getHead() != null && d.getHead().getStatus() == UserStatus.ACTIVE ? d.getHead().getEmail() : null,
+                            d.getHead() != null && d.getHead().getStatus() == UserStatus.ACTIVE ? d.getHead().getId()
+                                    : null,
+                            d.getHead() != null && d.getHead().getStatus() == UserStatus.ACTIVE ? d.getHead()
+                                    .getFullName() : null,
+                            d.getHead() != null && d.getHead().getStatus() == UserStatus.ACTIVE ? d.getHead().getEmail()
+                                    : null,
                             firstDeputyId,
                             allDeputyNames,
                             firstDeputyEmail,
@@ -89,7 +112,8 @@ public class IncomingWorkflowService {
                 .stream().map(g -> {
                     List<DispatchOptionsResponse.UserOption> memberOpts = (g.getMembers() == null)
                             ? List.of()
-                            : g.getMembers().stream().filter(u -> u.getStatus() == UserStatus.ACTIVE).map(this::toUserOption).toList();
+                            : g.getMembers().stream().filter(u -> u.getStatus() == UserStatus.ACTIVE)
+                                    .map(this::toUserOption).toList();
                     return new DispatchOptionsResponse.TaskGroupOption(
                             g.getId(),
                             g.getName(),
@@ -233,13 +257,21 @@ public class IncomingWorkflowService {
     private static final Set<String> WORKFLOW_LEADER_ROLES = Set.of("OFFICE_CHIEF", "DIRECTOR", "DEPUTY_DIRECTOR");
 
     private void collectMemberIds(Task t, Set<Long> ids) {
-        if (t.getAssignee() != null) ids.add(t.getAssignee().getId());
-        if (t.getSupervisors() != null) t.getSupervisors().forEach(u -> ids.add(u.getId()));
-        if (t.getSupporters() != null) t.getSupporters().forEach(u -> ids.add(u.getId()));
+        if (t.getAssignee() != null) {
+            ids.add(t.getAssignee().getId());
+        }
+        if (t.getSupervisors() != null) {
+            t.getSupervisors().forEach(u -> ids.add(u.getId()));
+        }
+        if (t.getSupporters() != null) {
+            t.getSupporters().forEach(u -> ids.add(u.getId()));
+        }
     }
 
     private void pruneParticipants(IncomingDocument doc, Set<Long> previousMemberIds) {
-        if (previousMemberIds.isEmpty()) return;
+        if (previousMemberIds.isEmpty()) {
+            return;
+        }
 
         Set<Long> stillInvolved = new HashSet<>();
         for (Task t : taskRepository.findByIncomingDocumentIdOrderByIdDesc(doc.getId())) {
@@ -263,7 +295,9 @@ public class IncomingWorkflowService {
                     List<String> positions = u.positionsAt(d);
                     return positions.isEmpty() ? d.getName() : d.getName() + " (" + String.join(", ", positions) + ")";
                 }).sorted().collect(java.util.stream.Collectors.joining(", "));
-        if (deptName.isEmpty()) deptName = "Chung";
+        if (deptName.isEmpty()) {
+            deptName = "Chung";
+        }
         String rolesStr = u.effectiveRoles()
                 .map(r -> switch (r) {
                     case "DIRECTOR" -> "Giám đốc";
@@ -289,7 +323,8 @@ public class IncomingWorkflowService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng chọn Chánh văn phòng nhận văn bản");
         }
         User chief = userRepository.findById(req.getReceiverId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Không tìm thấy Chánh văn phòng đã chọn"));
+                .orElseThrow(() ->
+                        new ResponseStatusException(HttpStatus.BAD_REQUEST, "Không tìm thấy Chánh văn phòng đã chọn"));
 
         String note = cleanNote(req.getDirectiveNote(), "Kính trình Chánh văn phòng xem xét.");
         doc.setStatus(IncomingDocumentStatus.WAITING_OFFICE_CHIEF);
@@ -324,14 +359,16 @@ public class IncomingWorkflowService {
         }
 
         User director = userRepository.findById(req.getReceiverId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Không tìm thấy Giám đốc đã chọn"));
+                .orElseThrow(() ->
+                        new ResponseStatusException(HttpStatus.BAD_REQUEST, "Không tìm thấy Giám đốc đã chọn"));
 
         doc.setStatus(IncomingDocumentStatus.WAITING_DIRECTOR);
         doc.setCurrentHandler(director);
         doc.getParticipants().add(director);
         logTransfer(docId, director, req.getDirectiveNote());
 
-        appendTraceLog(doc, "Chánh VP " + sender.getFullName() + " -> GĐ " + director.getFullName(), req.getDirectiveNote().trim());
+        appendTraceLog(doc, "Chánh VP " + sender.getFullName() + " -> GĐ " + director.getFullName(),
+                req.getDirectiveNote().trim());
         docRepository.save(doc);
         publisher.publishEvent(new IncomingDocumentChangedEvent(doc.getId()));
         return incomingDocumentService.findById(docId);
@@ -352,7 +389,8 @@ public class IncomingWorkflowService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng nhập bút phê chỉ đạo của Giám đốc");
         }
 
-        publisher.publishEvent(new DocumentJournal.Entry("incoming", docId, "APPROVED", null, "Văn thư", req.getDirectiveNote()));
+        publisher.publishEvent(
+                new DocumentJournal.Entry("incoming", docId, "APPROVED", null, "Văn thư", req.getDirectiveNote()));
         doc.setStatus(IncomingDocumentStatus.APPROVED_WAITING_DISPATCH);
         doc.setCurrentHandler(null); // Trả về cho bộ phận Văn thư phân phối
 
@@ -441,12 +479,20 @@ public class IncomingWorkflowService {
         }
         taskRepository.saveAll(tasksToSave);
         assignees.values().forEach(u -> logTransfer(docId, u, title));
-        if (supervisor != null) logTransfer(docId, supervisor, "Giám sát");
-        if (supporter != null) logTransfer(docId, supporter, "Hỗ trợ");
+        if (supervisor != null) {
+            logTransfer(docId, supervisor, "Giám sát");
+        }
+        if (supporter != null) {
+            logTransfer(docId, supporter, "Hỗ trợ");
+        }
 
         // Cấp quyền xem văn bản cho cả Người theo dõi và Người hỗ trợ (nếu có)
-        if (supervisor != null) doc.getParticipants().add(supervisor);
-        if (supporter != null) doc.getParticipants().add(supporter);
+        if (supervisor != null) {
+            doc.getParticipants().add(supervisor);
+        }
+        if (supporter != null) {
+            doc.getParticipants().add(supporter);
+        }
 
         doc.setStatus(IncomingDocumentStatus.DISPATCHED);
         doc.setCurrentHandler(null);

@@ -1,8 +1,30 @@
 package com.example.eoffice.serviceImpl;
 
-import com.example.eoffice.dto.*;
-import com.example.eoffice.entity.*;
-import com.example.eoffice.repository.*;
+import com.example.eoffice.dto.DispatchOptionsResponse;
+import com.example.eoffice.dto.PageResponse;
+import com.example.eoffice.dto.SubTaskCreateRequest;
+import com.example.eoffice.dto.TaskDetailResponse;
+import com.example.eoffice.dto.TaskPostResponse;
+import com.example.eoffice.dto.TaskResponse;
+import com.example.eoffice.entity.Department;
+import com.example.eoffice.entity.IncomingDocument;
+import com.example.eoffice.entity.IncomingDocumentStatus;
+import com.example.eoffice.entity.Task;
+import com.example.eoffice.entity.TaskGroup;
+import com.example.eoffice.entity.TaskPost;
+import com.example.eoffice.entity.TaskPostAttachment;
+import com.example.eoffice.entity.TaskPostComment;
+import com.example.eoffice.entity.TaskStatus;
+import com.example.eoffice.entity.User;
+import com.example.eoffice.entity.UserStatus;
+import com.example.eoffice.repository.DepartmentRepository;
+import com.example.eoffice.repository.IncomingDocumentRepository;
+import com.example.eoffice.repository.TaskGroupRepository;
+import com.example.eoffice.repository.TaskPostAttachmentRepository;
+import com.example.eoffice.repository.TaskPostCommentRepository;
+import com.example.eoffice.repository.TaskPostRepository;
+import com.example.eoffice.repository.TaskRepository;
+import com.example.eoffice.repository.UserRepository;
 import com.example.eoffice.search.IncomingDocumentChangedEvent;
 import com.example.eoffice.service.TaskService;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +45,15 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 import java.time.LocalDateTime;
 
@@ -46,7 +76,8 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<TaskResponse> search(String email, String mode, String keyword, String status, int page, int size) {
+    public PageResponse<TaskResponse> search(String email, String mode, String keyword, String status, int page,
+            int size) {
         String safeMode = (mode == null || mode.isBlank()) ? "ASSIGNED" : mode.trim().toUpperCase();
 
         String searchPattern = null;
@@ -104,7 +135,8 @@ public class TaskServiceImpl implements TaskService {
         boolean isCreator = task.getCreator() != null && email.equalsIgnoreCase(task.getCreator().getEmail());
 
         if (!isAssignee && !isCreator && !isAdmin()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Chỉ Người chủ trì hoặc Người giao việc mới được đổi trạng thái");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Chỉ Người chủ trì hoặc Người giao việc mới được đổi trạng thái");
         }
         if (task.getStatus() == TaskStatus.COMPLETED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Công việc đã kết thúc, không thể đổi trạng thái");
@@ -131,7 +163,9 @@ public class TaskServiceImpl implements TaskService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy công việc gốc"));
 
         User creator = userRepository.findByEmail(email)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Không tìm thấy tài khoản đang đăng nhập"));
+                .orElseThrow(() ->
+                        new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                                "Không tìm thấy tài khoản đang đăng nhập"));
 
         // Chỉ Người chủ trì của công việc gốc (hoặc Admin) mới được quyền chia nhỏ công việc
         boolean isMainAssignee = parentTask.getAssignee() != null
@@ -142,7 +176,8 @@ public class TaskServiceImpl implements TaskService {
         }
 
         User mainAssignee = userRepository.findById(req.getMainAssigneeId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Không tìm thấy Người chủ trì việc con"));
+                .orElseThrow(() ->
+                        new ResponseStatusException(HttpStatus.BAD_REQUEST, "Không tìm thấy Người chủ trì việc con"));
         if (mainAssignee.getStatus() != UserStatus.ACTIVE) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Người chủ trì việc con không còn hoạt động");
         }
@@ -167,7 +202,8 @@ public class TaskServiceImpl implements TaskService {
                     || supporters.stream().anyMatch(u -> !allowed.contains(u.getId()));
             if (outOfScope) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                        "Chỉ được giao việc con cho người trong danh sách phân phối, cùng phòng ban hoặc cùng nhóm công việc");
+                        "Chỉ được giao việc con cho người trong danh sách phân phối, cùng phòng ban hoặc cùng"
+                                + " nhóm công việc");
             }
             Long parentGroupId = parentTask.getTaskGroup() != null ? parentTask.getTaskGroup().getId() : null;
             if (req.getPrimaryTaskGroupId() != null && !req.getPrimaryTaskGroupId().equals(parentGroupId)) {
@@ -241,7 +277,8 @@ public class TaskServiceImpl implements TaskService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy công việc"));
 
         if (!canViewTask(task, email)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền đăng báo cáo trong công việc này");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Bạn không có quyền đăng báo cáo trong công việc này");
         }
 
         User author = userRepository.findByEmail(email)
@@ -272,7 +309,9 @@ public class TaskServiceImpl implements TaskService {
             try {
                 Files.createDirectories(postUploadDir);
                 for (MultipartFile file : files) {
-                    if (file == null || file.isEmpty()) continue;
+                    if (file == null || file.isEmpty()) {
+                        continue;
+                    }
 
                     String originalName = file.getOriginalFilename() != null
                             ? file.getOriginalFilename()
@@ -436,7 +475,8 @@ public class TaskServiceImpl implements TaskService {
         // Ghi vào nhật ký xử lý của văn bản (cùng định dạng với IncomingWorkflowService)
         String actor = userRepository.findByEmail(email).map(User::getFullName).orElse(email);
         String line = "[" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
-                + " - " + actor + "]: Hoàn thành xử lý văn bản (kết thúc công việc \"" + finishedTask.getTitle() + "\")";
+                + " - " + actor + "]: Hoàn thành xử lý văn bản (kết thúc công việc \"" + finishedTask.getTitle()
+                        + "\")";
         String trace = doc.getTraceHeaderList();
         doc.setTraceHeaderList(trace == null || trace.isBlank() ? line : trace + "\n" + line);
 
@@ -448,10 +488,12 @@ public class TaskServiceImpl implements TaskService {
         if (task.getAssignee() != null && task.getAssignee().getId().equals(user.getId())) {
             return "Chủ trì";
         }
-        if (task.getSupervisors() != null && task.getSupervisors().stream().anyMatch(u -> u.getId().equals(user.getId()))) {
+        if (task.getSupervisors() != null && task.getSupervisors().stream()
+                .anyMatch(u -> u.getId().equals(user.getId()))) {
             return "Giám sát";
         }
-        if (task.getSupporters() != null && task.getSupporters().stream().anyMatch(u -> u.getId().equals(user.getId()))) {
+        if (task.getSupporters() != null && task.getSupporters().stream()
+                .anyMatch(u -> u.getId().equals(user.getId()))) {
             return "Hỗ trợ";
         }
         if (task.getCreator() != null && task.getCreator().getId().equals(user.getId())) {
@@ -461,11 +503,11 @@ public class TaskServiceImpl implements TaskService {
     }
 
     private TaskResponse toResponse(Task t, String mode) {
-        List<String> supNames = (t.getSupervisors() == null) ? List.of() :
-                t.getSupervisors().stream().map(User::getFullName).toList();
+        List<String> supNames = (t.getSupervisors() == null) ? List.of()
+                : t.getSupervisors().stream().map(User::getFullName).toList();
 
-        List<String> sptNames = (t.getSupporters() == null) ? List.of() :
-                t.getSupporters().stream().map(User::getFullName).toList();
+        List<String> sptNames = (t.getSupporters() == null) ? List.of()
+                : t.getSupporters().stream().map(User::getFullName).toList();
 
         Integer latestProgress = t.getStatus() == TaskStatus.COMPLETED ? Integer.valueOf(100) : taskPostRepository
                 .findFirstByTaskIdAndProgressPercentIsNotNullOrderByCreatedAtDesc(t.getId())
@@ -488,7 +530,8 @@ public class TaskServiceImpl implements TaskService {
                 .taskGroupId(t.getTaskGroup() != null ? t.getTaskGroup().getId() : null)
                 .taskGroupName(t.getTaskGroup() != null ? t.getTaskGroup().getName() : null)
                 .incomingDocumentId(t.getIncomingDocument() != null ? t.getIncomingDocument().getId() : null)
-                .incomingArrivalNumber(t.getIncomingDocument() != null ? t.getIncomingDocument().getArrivalNumber() : null)
+                .incomingArrivalNumber(t.getIncomingDocument() != null ? t.getIncomingDocument().getArrivalNumber()
+                        : null)
                 .incomingSubject(t.getIncomingDocument() != null ? t.getIncomingDocument().getSubject() : null)
                 .creatorName(t.getCreator() != null ? t.getCreator().getFullName() : "—")
                 .assigneeId(t.getAssignee() != null ? t.getAssignee().getId() : null)
@@ -504,11 +547,23 @@ public class TaskServiceImpl implements TaskService {
     }
 
     private boolean canViewTask(Task t, String email) {
-        if (isAdminOrClerk()) return true;
-        if (t.getCreator() != null && email.equalsIgnoreCase(t.getCreator().getEmail())) return true;
-        if (t.getAssignee() != null && email.equalsIgnoreCase(t.getAssignee().getEmail())) return true;
-        if (t.getSupervisors() != null && t.getSupervisors().stream().anyMatch(u -> email.equalsIgnoreCase(u.getEmail()))) return true;
-        if (t.getSupporters() != null && t.getSupporters().stream().anyMatch(u -> email.equalsIgnoreCase(u.getEmail()))) return true;
+        if (isAdminOrClerk()) {
+            return true;
+        }
+        if (t.getCreator() != null && email.equalsIgnoreCase(t.getCreator().getEmail())) {
+            return true;
+        }
+        if (t.getAssignee() != null && email.equalsIgnoreCase(t.getAssignee().getEmail())) {
+            return true;
+        }
+        if (t.getSupervisors() != null && t.getSupervisors().stream()
+                .anyMatch(u -> email.equalsIgnoreCase(u.getEmail()))) {
+            return true;
+        }
+        if (t.getSupporters() != null && t.getSupporters().stream()
+                .anyMatch(u -> email.equalsIgnoreCase(u.getEmail()))) {
+            return true;
+        }
         if (t.getParentTask() != null) {
             return canViewTask(t.getParentTask(), email);
         }
@@ -528,13 +583,13 @@ public class TaskServiceImpl implements TaskService {
     }
 
     private TaskDetailResponse toDetailResponse(Task t) {
-        List<TaskDetailResponse.SimpleUserDto> sups = (t.getSupervisors() == null) ? List.of() :
-                t.getSupervisors().stream()
+        List<TaskDetailResponse.SimpleUserDto> sups = (t.getSupervisors() == null) ? List.of()
+                : t.getSupervisors().stream()
                         .map(u -> new TaskDetailResponse.SimpleUserDto(u.getId(), u.getFullName(), u.getEmail()))
                         .toList();
 
-        List<TaskDetailResponse.SimpleUserDto> spts = (t.getSupporters() == null) ? List.of() :
-                t.getSupporters().stream()
+        List<TaskDetailResponse.SimpleUserDto> spts = (t.getSupporters() == null) ? List.of()
+                : t.getSupporters().stream()
                         .map(u -> new TaskDetailResponse.SimpleUserDto(u.getId(), u.getFullName(), u.getEmail()))
                         .toList();
 
@@ -562,9 +617,11 @@ public class TaskServiceImpl implements TaskService {
                 .taskGroupId(t.getTaskGroup() != null ? t.getTaskGroup().getId() : null)
                 .taskGroupName(t.getTaskGroup() != null ? t.getTaskGroup().getName() : null)
                 .incomingDocumentId(t.getIncomingDocument() != null ? t.getIncomingDocument().getId() : null)
-                .incomingArrivalNumber(t.getIncomingDocument() != null ? t.getIncomingDocument().getArrivalNumber() : null)
+                .incomingArrivalNumber(t.getIncomingDocument() != null ? t.getIncomingDocument().getArrivalNumber()
+                        : null)
                 .incomingSubject(t.getIncomingDocument() != null ? t.getIncomingDocument().getSubject() : null)
-                .incomingAttachmentName(t.getIncomingDocument() != null ? t.getIncomingDocument().getAttachmentName() : null)
+                .incomingAttachmentName(t.getIncomingDocument() != null ? t.getIncomingDocument().getAttachmentName()
+                        : null)
                 .creatorId(t.getCreator() != null ? t.getCreator().getId() : null)
                 .creatorName(t.getCreator() != null ? t.getCreator().getFullName() : "—")
                 .creatorEmail(t.getCreator() != null ? t.getCreator().getEmail() : "")
@@ -583,14 +640,14 @@ public class TaskServiceImpl implements TaskService {
     }
 
     private TaskPostResponse toPostResponse(TaskPost p) {
-        List<TaskPostResponse.AttachmentDto> atts = (p.getAttachments() == null) ? List.of() :
-                p.getAttachments().stream()
+        List<TaskPostResponse.AttachmentDto> atts = (p.getAttachments() == null) ? List.of()
+                : p.getAttachments().stream()
                         .map(a -> new TaskPostResponse.AttachmentDto(
                                 a.getId(), a.getFileName(), a.getFileType(), a.getFileSize(), a.getUploadedAt()))
                         .toList();
 
-        List<TaskPostResponse.CommentDto> cmts = (p.getComments() == null) ? List.of() :
-                p.getComments().stream()
+        List<TaskPostResponse.CommentDto> cmts = (p.getComments() == null) ? List.of()
+                : p.getComments().stream()
                         .map(c -> new TaskPostResponse.CommentDto(
                                 c.getId(),
                                 c.getAuthor().getId(),
@@ -627,12 +684,18 @@ public class TaskServiceImpl implements TaskService {
 
     private List<Department> assignableDepartments(Task parent) {
         User assignee = parent.getAssignee();
-        if (assignee == null) return List.of();
+        if (assignee == null) {
+            return List.of();
+        }
         Set<Long> roots = new HashSet<>();
-        if (assignee.getDepartment() != null) roots.add(assignee.getDepartment().getId());
+        if (assignee.getDepartment() != null) {
+            roots.add(assignee.getDepartment().getId());
+        }
         assignee.getHeadedDepartments().forEach(unit -> roots.add(unit.getId()));
         assignee.getDeputyDepartments().forEach(unit -> roots.add(unit.getId()));
-        if (roots.isEmpty()) return List.of();
+        if (roots.isEmpty()) {
+            return List.of();
+        }
         List<Department> all = departmentRepository.findAll();
         Map<Long, Long> parentOf = new HashMap<>();
         for (Department d : all) {

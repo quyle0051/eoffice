@@ -85,7 +85,8 @@ public class TaskGroupServiceImpl implements TaskGroupService {
     public TaskGroupResponse create(TaskGroupRequest request, String email) {
         requireManager();
         User creator = userRepository.findByEmail(email)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Không xác định được người dùng"));
+                .orElseThrow(() ->
+                        new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Không xác định được người dùng"));
 
         String name = request.getName().trim();
         if (repository.existsByNameIgnoreCase(name)) {
@@ -166,7 +167,9 @@ public class TaskGroupServiceImpl implements TaskGroupService {
 
     private Set<Long> managedDepartments() {
         var auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null) return Set.of();
+        if (auth == null) {
+            return Set.of();
+        }
         return userRepository.findByEmail(auth.getName()).stream()
                 .flatMap(user -> user.getHeadedDepartments().stream())
                 .map(unit -> unit.getId()).collect(java.util.stream.Collectors.toSet());

@@ -67,7 +67,8 @@ public class DepartmentServiceImpl implements DepartmentService {
             throw badRequest("Không thể xóa: phòng ban này còn phòng ban con");
         }
         if (userRepository.existsByDepartmentId(id) || userRepository.existsByAdditionalDepartments_Id(id)
-                || department.getHead() != null || !department.getDeputies().isEmpty() || !department.getClerks().isEmpty()) {
+                || department.getHead() != null || !department.getDeputies().isEmpty() || !department.getClerks()
+                        .isEmpty()) {
             throw badRequest("Không thể xóa: phòng ban này còn người dùng");
         }
         try {
@@ -90,7 +91,9 @@ public class DepartmentServiceImpl implements DepartmentService {
         User head = req.getHeadId() == null ? null : findUser(req.getHeadId(), "Trưởng phòng đã chọn không tồn tại");
         var deputies = findUsers(req.getDeputyIds(), "Có phó phòng đã chọn không tồn tại");
         var clerks = findUsers(req.getClerkIds(), "Có văn thư đã chọn không tồn tại");
-        if (head != null && (d.getHead() == null || !head.getId().equals(d.getHead().getId()))) requireActive(head);
+        if (head != null && (d.getHead() == null || !head.getId().equals(d.getHead().getId()))) {
+            requireActive(head);
+        }
         deputies.stream().filter(user -> !d.getDeputies().contains(user)).forEach(this::requireActive);
         clerks.stream().filter(user -> !d.getClerks().contains(user)).forEach(this::requireActive);
         d.setHead(head);

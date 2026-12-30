@@ -1,6 +1,9 @@
 package com.example.eoffice.config;
 
-import com.example.eoffice.entity.*;
+import com.example.eoffice.entity.DocumentBook;
+import com.example.eoffice.entity.DocumentType;
+import com.example.eoffice.entity.OutgoingDocument;
+import com.example.eoffice.entity.OutgoingDocumentStatus;
 import com.example.eoffice.repository.DocumentBookRepository;
 import com.example.eoffice.repository.DocumentTypeRepository;
 import com.example.eoffice.repository.OutgoingDocumentRepository;
@@ -25,7 +28,9 @@ public class OutgoingDataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        if (repo.count() > 10000) return;
+        if (repo.count() > 10000) {
+            return;
+        }
         DocumentBook book = bookRepo.findAllByDeletedFalseOrderByIdAsc().get(0);
         List<DocumentType> types = typeRepo.findAll();
         String[] topics = {"kế hoạch ngân sách", "báo cáo tài chính", "đề nghị cấp kinh phí",
@@ -51,7 +56,10 @@ public class OutgoingDataSeeder implements CommandLineRunner {
             d.setPriority(r.nextInt(4));
             d.setStatus(statuses[r.nextInt(statuses.length)]);
             batch.add(d);
-            if (batch.size() == 500) { repo.saveAll(batch); batch.clear(); }
+            if (batch.size() == 500) {
+                repo.saveAll(batch);
+                batch.clear();
+            }
         }
         repo.saveAll(batch);
     }

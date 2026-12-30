@@ -1,8 +1,6 @@
 package com.example.eoffice.config;
 
 import com.example.eoffice.entity.Role;
-import com.example.eoffice.entity.User;
-import com.example.eoffice.entity.UserStatus;
 import com.example.eoffice.repository.RoleRepository;
 import com.example.eoffice.repository.UserRepository;
 import org.springframework.boot.CommandLineRunner;
@@ -15,7 +13,8 @@ import java.util.List;
 @Configuration
 public class DataInitializer {
 
-    private static final List<String> ROLES = List.of("ADMIN", "CLERK", "DIRECTOR", "HEAD", "DEPUTY", "OFFICE_CHIEF", "STAFF");
+    private static final List<String> ROLES = List.of("ADMIN", "CLERK", "DIRECTOR", "HEAD", "DEPUTY", "OFFICE_CHIEF",
+            "STAFF");
 
     @Bean
     CommandLineRunner initData(UserRepository user, RoleRepository roles,

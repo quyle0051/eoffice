@@ -66,7 +66,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, CATALOG_PATHS).hasAnyRole(ADMIN, CLERK)
 
                         // Văn bản đến: các bước của Văn thư
-                        .requestMatchers(HttpMethod.GET, "/api/incoming-documents/next-arrival-number").hasAnyRole(ADMIN, CLERK)
+                        .requestMatchers(HttpMethod.GET, "/api/incoming-documents/next-arrival-number")
+                                .hasAnyRole(ADMIN, CLERK)
                         // (cho ý kiến / bút phê đã được kiểm tra theo "người đang xử lý" trong service)
                         .requestMatchers(HttpMethod.POST,
                                 "/api/incoming-documents",
@@ -91,7 +92,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST,
                                 "/api/outgoing-documents/*/issue",
                                 "/api/outgoing-documents/*/archive").hasAnyRole(ADMIN, CLERK)
-                        .requestMatchers(HttpMethod.PUT, "/api/outgoing-documents/*/recipients/*").hasAnyRole(ADMIN, CLERK)
+                        .requestMatchers(HttpMethod.PUT, "/api/outgoing-documents/*/recipients/*")
+                                .hasAnyRole(ADMIN, CLERK)
                         .requestMatchers(HttpMethod.DELETE, "/api/outgoing-documents/*").hasAnyRole(ADMIN, CLERK)
                         .anyRequest().authenticated())
                 // chưa đăng nhập thì trả 401

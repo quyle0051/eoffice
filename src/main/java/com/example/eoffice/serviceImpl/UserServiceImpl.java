@@ -181,11 +181,15 @@ public class UserServiceImpl implements UserService {
 
     private void updateDepartments(User user, UserRequest req) {
         user.setDepartment(findDepartment(req.getDepartmentId()));
-        if (req.getAdditionalDepartmentIds() == null) return;
+        if (req.getAdditionalDepartmentIds() == null) {
+            return;
+        }
         Set<Long> ids = new HashSet<>(req.getAdditionalDepartmentIds());
         ids.remove(req.getDepartmentId());
         List<Department> departments = departmentRepository.findAllById(ids);
-        if (departments.size() != ids.size()) throw badRequest("Có đơn vị kiêm nhiệm không tồn tại");
+        if (departments.size() != ids.size()) {
+            throw badRequest("Có đơn vị kiêm nhiệm không tồn tại");
+        }
         user.getAdditionalDepartments().clear();
         user.getAdditionalDepartments().addAll(departments);
     }
@@ -211,7 +215,8 @@ public class UserServiceImpl implements UserService {
                 .map(unit -> {
                     List<String> positions = u.positionsAt(unit);
                     return new UserResponse.Assignment(unit.getId(), unit.getName(),
-                            d != null && d.getId().equals(unit.getId()), u.getAdditionalDepartments().contains(unit), positions);
+                            d != null && d.getId().equals(unit.getId()), u.getAdditionalDepartments().contains(unit),
+                                    positions);
                 }).toList();
         return new UserResponse(
                 u.getId(),

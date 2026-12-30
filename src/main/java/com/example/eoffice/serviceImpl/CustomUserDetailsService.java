@@ -1,6 +1,5 @@
 package com.example.eoffice.serviceImpl;
 
-import com.example.eoffice.entity.Role;
 import com.example.eoffice.entity.User;
 import com.example.eoffice.entity.UserStatus;
 import com.example.eoffice.repository.UserRepository;

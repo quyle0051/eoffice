@@ -170,7 +170,9 @@ public class InternalDocumentServiceImpl implements InternalDocumentService {
         }
         InternalDocumentResponse saved = saveAndNotify(doc);
         publisher.publishEvent(new DocumentJournal.Entry("internal", saved.getId(), "REGISTERED", null, null, null));
-        if (req.isIssueImmediately()) logIssue(doc);
+        if (req.isIssueImmediately()) {
+            logIssue(doc);
+        }
         return saved;
     }
 
@@ -314,7 +316,8 @@ public class InternalDocumentServiceImpl implements InternalDocumentService {
 
     /** Lưu văn bản, báo cho bộ đồng bộ Elasticsearch rồi trả về dữ liệu hiển thị. */
     private void logIssue(InternalDocument doc) {
-        publisher.publishEvent(new DocumentJournal.Entry("internal", doc.getId(), "ISSUED", null, doc.getToPlaces(), null));
+        publisher.publishEvent(
+                new DocumentJournal.Entry("internal", doc.getId(), "ISSUED", null, doc.getToPlaces(), null));
     }
 
     private InternalDocumentResponse saveAndNotify(InternalDocument doc) {

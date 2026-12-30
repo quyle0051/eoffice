@@ -7,4 +7,4 @@ import jakarta.persistence.Embeddable;
 public record ReplyReference(
         @Column(name = "reply_to_kind", length = 12) String kind,
         @Column(name = "reply_to_id") Long id
-) {}
+) { }

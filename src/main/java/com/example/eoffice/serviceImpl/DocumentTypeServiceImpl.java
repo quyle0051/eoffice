@@ -67,13 +67,15 @@ public class DocumentTypeServiceImpl implements DocumentTypeService {
                 || outgoingRepository.existsByDocumentTypeIdAndDeletedFalse(id)
                 || internalRepository.existsByDocumentTypeIdAndDeletedFalse(id);
         if (inUse) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Không thể xóa: loại văn bản này đã có văn bản sử dụng");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Không thể xóa: loại văn bản này đã có văn bản sử dụng");
         }
         try {
             repository.delete(type);
             repository.flush();
         } catch (DataIntegrityViolationException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Không thể xóa: loại văn bản đang được sử dụng ở nơi khác");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Không thể xóa: loại văn bản đang được sử dụng ở nơi khác");
         }
     }
 

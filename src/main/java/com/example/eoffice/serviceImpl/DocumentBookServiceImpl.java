@@ -4,7 +4,11 @@ import com.example.eoffice.dto.DocumentBookRequest;
 import com.example.eoffice.dto.DocumentBookResponse;
 import com.example.eoffice.entity.DocumentBook;
 import com.example.eoffice.entity.DocumentBookType;
-import com.example.eoffice.repository.*;
+import com.example.eoffice.repository.DocumentBookRepository;
+import com.example.eoffice.repository.DocumentBookTypeRepository;
+import com.example.eoffice.repository.IncomingDocumentRepository;
+import com.example.eoffice.repository.InternalDocumentRepository;
+import com.example.eoffice.repository.OutgoingDocumentRepository;
 import com.example.eoffice.service.DocumentBookService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
@@ -14,7 +18,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -80,7 +83,7 @@ public class DocumentBookServiceImpl implements DocumentBookService {
         DocumentBook book = findBookOrThrow(id);
         boolean hasChildren = documentBookRepository.existsByParentIdAndDeletedFalse(id);
         if (hasChildren) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Không thể xóa: sổ này còn có sổ con");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Không thể xóa: sổ này còn có sổ con");
         }
         if (hasDocuments(id)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Không thể xóa: sổ này đã có văn bản");
@@ -99,7 +102,7 @@ public class DocumentBookServiceImpl implements DocumentBookService {
         Long parentId = null;
         String parentName = null;
 
-        if(documentBook.getParent() != null) {
+        if (documentBook.getParent() != null) {
             parentId = documentBook.getParent().getId();
             parentName = documentBook.getParent().getName();
         }
@@ -119,19 +122,19 @@ public class DocumentBookServiceImpl implements DocumentBookService {
     //tìm sổ chưa bị xóa theo id
     private DocumentBook findBookOrThrow(Long id) {
         Optional<DocumentBook> foundBook = documentBookRepository.findByIdAndDeletedFalse(id);
-        if(foundBook.isEmpty()) {
+        if (foundBook.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy sổ văn bản");
         }
         return foundBook.get();
     }
 
     //chép dữ liệu từ request vào sổ
-    private void copyFromRequest (DocumentBook book, DocumentBookRequest request){
+    private void copyFromRequest(DocumentBook book, DocumentBookRequest request) {
         book.setName(request.getName().trim());
         String shortName = request.getShortName();
         if (shortName == null || shortName.isBlank()) {
             book.setShortName(null);
-        }else  {
+        } else {
             book.setShortName(shortName.trim());
         }
 
@@ -151,21 +154,22 @@ public class DocumentBookServiceImpl implements DocumentBookService {
 
     //Tìm sổ cha theo parentId
     private DocumentBook findParent(DocumentBook book, Long parentId, DocumentBookType type) {
-        if(parentId == null) {
+        if (parentId == null) {
             return null;
         }
 
         Optional<DocumentBook> foundBook = documentBookRepository.findByIdAndDeletedFalse(parentId);
-        if(foundBook.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Sổ cha không tồn tại");
+        if (foundBook.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Sổ cha không tồn tại");
         }
         DocumentBook parent = foundBook.get();
 
-        if (book.getId() != null){
+        if (book.getId() != null) {
             DocumentBook current = parent;
             while (current != null) {
-                if(current.getId().equals(book.getId())) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Sổ cha không được là chính nó hoặc sổ con của nó");
+                if (current.getId().equals(book.getId())) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Sổ cha không được là chính nó hoặc sổ con của nó");
                 }
                 current = current.getParent();
             }

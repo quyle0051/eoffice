@@ -4,14 +4,23 @@ import com.example.eoffice.dto.OutgoingDocumentRequest;
 import com.example.eoffice.dto.OutgoingDocumentResponse;
 import com.example.eoffice.dto.OutgoingSearchRequest;
 import com.example.eoffice.dto.PageResponse;
-import com.example.eoffice.entity.*;
-import com.example.eoffice.repository.*;
+import com.example.eoffice.entity.DocumentBook;
+import com.example.eoffice.entity.DocumentType;
+import com.example.eoffice.entity.Organ;
+import com.example.eoffice.entity.OutgoingDocument;
+import com.example.eoffice.entity.OutgoingDocumentRecipient;
+import com.example.eoffice.entity.OutgoingDocumentStatus;
+import com.example.eoffice.entity.User;
+import com.example.eoffice.repository.DocumentBookRepository;
+import com.example.eoffice.repository.DocumentTypeRepository;
+import com.example.eoffice.repository.OrganRepository;
+import com.example.eoffice.repository.OutgoingDocumentRepository;
+import com.example.eoffice.repository.UserRepository;
 import com.example.eoffice.search.OutgoingDocumentChangedEvent;
 import com.example.eoffice.search.OutgoingSearchService;
 import com.example.eoffice.service.OutgoingDocumentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -27,9 +36,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -73,7 +85,8 @@ public class OutgoingDocumentServiceImpl implements OutgoingDocumentService {
     }
 
     public PageResponse<OutgoingDocumentResponse> searchInMySql(OutgoingSearchRequest req) {
-        String kw = (req.getKeyword() != null && !req.getKeyword().trim().isEmpty()) ? "%" + req.getKeyword().trim().toLowerCase() + "%" : null;
+        String kw = (req.getKeyword() != null && !req.getKeyword().trim().isEmpty()) ? "%" + req.getKeyword().trim()
+                .toLowerCase() + "%" : null;
 
         OutgoingDocumentStatus statusEnum = null;
         if (req.getStatus() != null && !req.getStatus().trim().isEmpty()) {
@@ -83,8 +96,10 @@ public class OutgoingDocumentServiceImpl implements OutgoingDocumentService {
             }
         }
 
-        Pageable pageable = PageRequest.of(Math.max(req.getPage(), 0), req.getSize() <= 0 ? 10 : Math.min(req.getSize(), 100));
-        Page<OutgoingDocument> p = outgoingRepository.search(kw, req.getBookId(), req.getTypeId(), statusEnum, req.getFromDate(), req.getToDate(), pageable);
+        Pageable pageable = PageRequest.of(Math.max(req.getPage(), 0), req.getSize() <= 0 ? 10
+                : Math.min(req.getSize(), 100));
+        Page<OutgoingDocument> p = outgoingRepository.search(kw, req.getBookId(), req.getTypeId(), statusEnum,
+                req.getFromDate(), req.getToDate(), pageable);
 
         List<OutgoingDocumentResponse> content = p.getContent().stream().map(this::toResponse).toList();
         return new PageResponse<>(content, p.getNumber(), p.getSize(), p.getTotalElements(), p.getTotalPages());
@@ -108,7 +123,8 @@ public class OutgoingDocumentServiceImpl implements OutgoingDocumentService {
         String typeShort = "CV";
         if (typeId != null) {
             typeShort = typeRepository.findById(typeId)
-                    .map(t -> t.getAbbreviation() != null && !t.getAbbreviation().isBlank() ? t.getAbbreviation().trim().toUpperCase() : "VB")
+                    .map(t -> t.getAbbreviation() != null && !t.getAbbreviation().isBlank() ? t.getAbbreviation().trim()
+                            .toUpperCase() : "VB")
                     .orElse("VB");
         }
 
@@ -155,7 +171,9 @@ public class OutgoingDocumentServiceImpl implements OutgoingDocumentService {
 
         OutgoingDocument saved = outgoingRepository.save(doc);
         publisher.publishEvent(new DocumentJournal.Entry("outgoing", saved.getId(), "REGISTERED", null, null, null));
-        if (req.isIssueImmediately()) logIssue(saved);
+        if (req.isIssueImmediately()) {
+            logIssue(saved);
+        }
         publisher.publishEvent(new OutgoingDocumentChangedEvent(saved.getId()));
         return toResponse(saved);
     }
@@ -184,7 +202,9 @@ public class OutgoingDocumentServiceImpl implements OutgoingDocumentService {
             });
         }
 
-        if (issuedNow) logIssue(doc);
+        if (issuedNow) {
+            logIssue(doc);
+        }
         return saveAndNotify(doc);
     }
 
@@ -243,7 +263,8 @@ public class OutgoingDocumentServiceImpl implements OutgoingDocumentService {
     /** Cập nhật trạng thái theo dõi phát hành của từng cơ quan nhận (SENT / RECEIVED / FAILED) */
     @Override
     @Transactional
-    public OutgoingDocumentResponse updateRecipientStatus(Long id, Long recipientId, String deliveryStatus, String trackingNote) {
+    public OutgoingDocumentResponse updateRecipientStatus(Long id, Long recipientId, String deliveryStatus,
+            String trackingNote) {
         OutgoingDocument doc = outgoingRepository.findByIdAndDeletedFalse(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy văn bản đi"));
 
@@ -316,7 +337,8 @@ public class OutgoingDocumentServiceImpl implements OutgoingDocumentService {
     }
     // --- HÀM HELPER ÁNH XẠ DỮ LIỆU ---
 
-    private void applyRequestToEntity(OutgoingDocument doc, OutgoingDocumentRequest req, DocumentBook book, DocumentType type) {
+    private void applyRequestToEntity(OutgoingDocument doc, OutgoingDocumentRequest req, DocumentBook book,
+            DocumentType type) {
         doc.setDocumentBook(book);
         doc.setDocumentType(type);
         doc.setCodeNumber(req.getCodeNumber().trim());
@@ -328,7 +350,8 @@ public class OutgoingDocumentServiceImpl implements OutgoingDocumentService {
         }
         doc.setReplyTo(req.getReplyTo());
         doc.setSubject(req.getSubject().trim());
-        doc.setLanguage(req.getLanguage() != null && !req.getLanguage().isBlank() ? req.getLanguage().trim() : "Tiếng Việt");
+        doc.setLanguage(req.getLanguage() != null && !req.getLanguage().isBlank() ? req.getLanguage().trim()
+                : "Tiếng Việt");
         doc.setPageAmount(req.getPageAmount() != null && req.getPageAmount() > 0 ? req.getPageAmount() : 1);
         doc.setDescription(req.getDescription());
         doc.setSignerPosition(req.getSignerPosition());
@@ -343,7 +366,9 @@ public class OutgoingDocumentServiceImpl implements OutgoingDocumentService {
 
         if (req.getRecipients() != null) {
             for (OutgoingDocumentRequest.RecipientItem item : req.getRecipients()) {
-                if (item.getOrganName() == null || item.getOrganName().isBlank()) continue;
+                if (item.getOrganName() == null || item.getOrganName().isBlank()) {
+                    continue;
+                }
 
                 OutgoingDocumentRecipient rec = new OutgoingDocumentRecipient();
                 rec.setOutgoingDocument(doc);
@@ -387,8 +412,8 @@ public class OutgoingDocumentServiceImpl implements OutgoingDocumentService {
     }
 
     private OutgoingDocumentResponse toResponse(OutgoingDocument d) {
-        List<OutgoingDocumentResponse.RecipientDto> recDtos = (d.getRecipients() == null) ? List.of() :
-                d.getRecipients().stream()
+        List<OutgoingDocumentResponse.RecipientDto> recDtos = (d.getRecipients() == null) ? List.of()
+                : d.getRecipients().stream()
                         .map(r -> new OutgoingDocumentResponse.RecipientDto(
                                 r.getId(),
                                 r.getOrganId(),

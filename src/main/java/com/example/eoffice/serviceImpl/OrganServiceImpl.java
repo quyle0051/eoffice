@@ -73,11 +73,13 @@ public class OrganServiceImpl implements OrganService {
 
     private Organ findOrThrow(Long id) {
         return organRepository.findByIdAndDeletedFalse(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cơ quan, tổ chức"));
+                .orElseThrow(() ->
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cơ quan, tổ chức"));
     }
 
     private OrganResponse toResponse(Organ o) {
-        return new OrganResponse(o.getId(), o.getOrganId(), o.getOrganName(), o.getAddress(), o.getEmail(), o.getPhone());
+        return new OrganResponse(o.getId(), o.getOrganId(), o.getOrganName(), o.getAddress(), o.getEmail(),
+                o.getPhone());
     }
 
     private String blankToNull(String s) {

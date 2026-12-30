@@ -141,7 +141,8 @@ public class IncomingDocumentServiceImpl implements IncomingDocumentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng chọn ngày đến");
         }
         DocumentBook book = bookRepository.findByIdAndDeletedFalse(documentBookId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Sổ văn bản không tồn tại hoặc đã bị xóa"));
+                .orElseThrow(() ->
+                        new ResponseStatusException(HttpStatus.BAD_REQUEST, "Sổ văn bản không tồn tại hoặc đã bị xóa"));
         if (book.getBookType() == null || !"INCOMING".equals(book.getBookType().getCode())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng chọn sổ văn bản đến");
         }
@@ -163,9 +164,12 @@ public class IncomingDocumentServiceImpl implements IncomingDocumentService {
 
         Long number = request.getArrivalNumber();
         ArrivalNumberPreview preview = arrivalNumberPreview(book.getId(), doc.getArrivalDate());
-        if (number == null) number = preview.arrivalNumber();
+        if (number == null) {
+            number = preview.arrivalNumber();
+        }
         if (number <= 0 || number > 9007199254740991L) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Số đến phải là số nguyên dương trong phạm vi cho phép");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Số đến phải là số nguyên dương trong phạm vi cho phép");
         }
         int year = doc.getArrivalDate().getYear();
         if (repository.existsByDocumentBookIdAndArrivalNumberAndArrivalDateBetween(
@@ -232,7 +236,7 @@ public class IncomingDocumentServiceImpl implements IncomingDocumentService {
 
     private IncomingDocument findDocOrThrow(Long id) {
         Optional<IncomingDocument> found = repository.findByIdAndDeletedFalse(id);
-        if (found.isEmpty()){
+        if (found.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy văn bản đến");
         }
         return found.get();

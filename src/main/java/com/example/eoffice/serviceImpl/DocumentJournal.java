@@ -1,7 +1,10 @@
 package com.example.eoffice.serviceImpl;
 
-import com.example.eoffice.entity.*;
-import com.example.eoffice.repository.*;
+import com.example.eoffice.entity.Department;
+import com.example.eoffice.entity.DocumentActivity;
+import com.example.eoffice.entity.User;
+import com.example.eoffice.repository.DocumentActivityRepository;
+import com.example.eoffice.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -19,18 +22,26 @@ public class DocumentJournal {
     private final UserRepository users;
     private final EntityManager entityManager;
 
-    public record Entry(String kind, Long documentId, String action, User recipient, String destination, String note) {}
-    public record Member(Long id, String name, String department, String position) {}
+    public record Entry(String kind, Long documentId, String action, User recipient, String destination,
+            String note) { }
+    public record Member(Long id, String name, String department, String position) { }
 
     static Member member(User user) {
         Department dept = user.getDepartment();
         List<String> roles = new ArrayList<>();
         if (dept != null) {
-            if (dept.getHead() != null && dept.getHead().getId().equals(user.getId())) roles.add("Trưởng phòng");
-            if (dept.getDeputies().stream().anyMatch(u -> u.getId().equals(user.getId()))) roles.add("Phó phòng");
-            if (dept.getClerks().stream().anyMatch(u -> u.getId().equals(user.getId()))) roles.add("Văn thư đơn vị");
+            if (dept.getHead() != null && dept.getHead().getId().equals(user.getId())) {
+                roles.add("Trưởng phòng");
+            }
+            if (dept.getDeputies().stream().anyMatch(u -> u.getId().equals(user.getId()))) {
+                roles.add("Phó phòng");
+            }
+            if (dept.getClerks().stream().anyMatch(u -> u.getId().equals(user.getId()))) {
+                roles.add("Văn thư đơn vị");
+            }
         }
-        return new Member(user.getId(), user.getFullName(), dept == null ? null : dept.getName(), String.join(", ", roles));
+        return new Member(user.getId(), user.getFullName(), dept == null ? null : dept.getName(),
+                String.join(", ", roles));
     }
 
     @EventListener
@@ -38,11 +49,15 @@ public class DocumentJournal {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         User actor = auth == null ? null : users.findByEmail(auth.getName()).orElse(null);
         if ("READ".equals(entry.action())) {
-            if (actor == null) return;
+            if (actor == null) {
+                return;
+            }
             // Serialize simultaneous opens by the same account, including across server instances.
             entityManager.lock(actor, LockModeType.PESSIMISTIC_WRITE);
             if (activities.existsByKindAndDocumentIdAndActorIdAndAction(
-                    entry.kind(), entry.documentId(), actor.getId(), "READ")) return;
+                    entry.kind(), entry.documentId(), actor.getId(), "READ")) {
+                return;
+            }
         }
         DocumentActivity event = new DocumentActivity();
         event.setKind(entry.kind());

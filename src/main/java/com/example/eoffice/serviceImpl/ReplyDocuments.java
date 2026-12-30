@@ -20,7 +20,7 @@ public class ReplyDocuments {
     private final EntityManager entityManager;
 
     public record Option(Long id, String codeNumber, String codeNotation, String subject,
-                         LocalDate issuedDate, String organName) {}
+                         LocalDate issuedDate, String organName) { }
 
     static String resolveRestrictedViewerEmail() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -40,7 +40,8 @@ public class ReplyDocuments {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Văn bản không thể tự trả lời chính nó");
         }
         if (find(target.kind(), target.id(), null, "", "", 0).isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Văn bản gốc không tồn tại hoặc bạn không có quyền xem");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Văn bản gốc không tồn tại hoặc bạn không có quyền xem");
         }
     }
 
@@ -61,21 +62,37 @@ public class ReplyDocuments {
                     and (ch.email = :viewer or exists (select 1 from d.participants p where p.email = :viewer))
                     """;
         }
-        if (id != null) hql += " and d.id = :id";
-        if (excludeId != null) hql += " and d.id <> :excludeId";
+        if (id != null) {
+            hql += " and d.id = :id";
+        }
+        if (excludeId != null) {
+            hql += " and d.id <> :excludeId";
+        }
         if (!code.isBlank()) {
             hql += """
                      and locate(lower(:code), lower(replace(concat(coalesce(d.codeNumber, ''),
                          coalesce(d.codeNotation, '')), ' ', ''))) > 0
                     """;
         }
-        if (!subject.isBlank()) hql += " and locate(lower(:subject), lower(d.subject)) > 0";
+        if (!subject.isBlank()) {
+            hql += " and locate(lower(:subject), lower(d.subject)) > 0";
+        }
         var query = entityManager.createQuery(hql + " order by d.id desc", Option.class);
-        if (viewer != null) query.setParameter("viewer", viewer);
-        if (id != null) query.setParameter("id", id);
-        if (excludeId != null) query.setParameter("excludeId", excludeId);
-        if (!code.isBlank()) query.setParameter("code", code.replace(" ", ""));
-        if (!subject.isBlank()) query.setParameter("subject", subject.strip());
+        if (viewer != null) {
+            query.setParameter("viewer", viewer);
+        }
+        if (id != null) {
+            query.setParameter("id", id);
+        }
+        if (excludeId != null) {
+            query.setParameter("excludeId", excludeId);
+        }
+        if (!code.isBlank()) {
+            query.setParameter("code", code.replace(" ", ""));
+        }
+        if (!subject.isBlank()) {
+            query.setParameter("subject", subject.strip());
+        }
         return query.setFirstResult(page * 10).setMaxResults(11).getResultList();
     }
 }
